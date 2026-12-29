@@ -17,13 +17,16 @@ function serve(port) {
   const server = http.createServer((req, res) => {
     if (req.method === 'POST') {
       let body = ''; req.on('data', (d) => { body += d; });
-      req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(world.api(JSON.parse(body)))); });
+      req.on('end', () => {
+        let answer; try { answer = world.api(JSON.parse(body)); } catch (e) { res.statusCode = 400; answer = null; }
+        res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(answer));
+      });
       return;
     }
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.end(fs.readFileSync(path.join(__dirname, '..', 'Index.html'), 'utf8').replace('<head>', () => '<head>' + shim));
   });
-  return new Promise((done) => server.listen(port, () => done({ world, server, port: server.address().port })));
+  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ world, server, port: server.address().port })));
 }
 module.exports = { serve };
 if (require.main === module) serve(8123).then(({ world }) => console.log('http://localhost:8123/?code=' + world.code()));

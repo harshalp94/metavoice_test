@@ -12,7 +12,7 @@ test.before(async () => { if (chromium) browser = await chromium.launch(); });
 test.after(async () => { if (browser) await browser.close(); });
 
 /** A phone at 3:05 PM today, India time. With a name it is signed in already. */
-async function phone(t, { name, lang = 'en', width = 390, height = 780, dark = false } = {}) {
+async function phone(t, { name, lang = 'en', width = 390, height = 780, dark = false, link = true } = {}) {
   const { world, server, port } = await serve(0);
   const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'en-IN', timezoneId: 'Asia/Kolkata', colorScheme: dark ? 'dark' : 'light' });
   t.after(async () => { await context.close(); server.close(); });
@@ -24,12 +24,12 @@ async function phone(t, { name, lang = 'en', width = 390, height = 780, dark = f
   const home = 'http://localhost:' + port + '/';
   let token;
   if (name) {
-    token = world.api({ action: 'signup', name, pin: '1234', code: world.code(), lang }).data.token;
+    token = world.api({ action: 'signup', name, pin: '4826', code: world.code(), lang }).data.token;
     await context.addInitScript(([k, l]) => { if (!localStorage.getItem('test.ready')) { localStorage.setItem('sugarlog.token', k); localStorage.setItem('sugarlog.lang', l); localStorage.setItem('test.ready', '1'); } }, [token, lang]);
   }
   const self = {
     world, page, home, token, broken,
-    open: async () => { await page.goto(name ? home : home + '?code=' + world.code()); await page.waitForSelector(name ? '#number' : '#code'); },
+    open: async () => { await page.goto(home + (link ? '?code=' + world.code() : '')); await page.waitForSelector(name ? '#number' : '#code'); },
     type: async (n) => { for (const k of String(n)) await page.click(`.keys button:text-is("${k}")`); },
     save: async () => { await page.click('#save'); await page.waitForSelector('.toast'); },
     // The phone's clock moves on while the app is in the background, then the app comes back.
@@ -48,7 +48,7 @@ test('the family link opens sign-up with the code filled in, and a new person ca
   assert.equal(await p.page.inputValue('#code'), p.world.code());
   await p.page.fill('#name', 'Asha'); await p.page.fill('#pin', '12'); await p.page.click('form .primary');
   await p.has('The PIN needs 4 to 6 digits.');
-  await p.page.fill('#pin', '1234'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
+  await p.page.fill('#pin', '4826'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
   assert.ok(p.world.main.getSheetByName('Asha'));
   await p.page.reload(); await p.page.waitForSelector('#number'); // still signed in
   assert.deepEqual(p.broken, []);
@@ -199,7 +199,7 @@ test('in Marathi, no English is left but names of things', { skip }, async (t) =
   const p = await phone(t, { name: 'आशा', lang: 'mr' });
   p.seed(daysBefore(1), '08:00', 'fasting', 60); p.seed(day, '08:00', 'fasting', 200, { insulin: 4 });
   await p.open();
-  const allowed = new Set(['mg', 'dL', 'Excel', 'xlsx', 'CSV', 'PDF', 'Google', 'Sheet', 'English', 'Metformin']);
+  const allowed = new Set(['mg', 'dL', 'Excel', 'xlsx', 'CSV', 'PDF', 'Google', 'Sheet', 'Drive', 'English', 'Metformin']);
   const check = async (where) => {
     const words = (await p.page.evaluate(() => document.body.innerText)).match(/[A-Za-z]+/g) || [];
     assert.deepEqual(words.filter((w) => !allowed.has(w)), [], where);
@@ -230,9 +230,50 @@ test('sign out, a wrong PIN, sign in again, and removal by the owner', { skip },
   assert.ok(!(await p.page.evaluate(() => document.body.innerText)).includes('123'));
   assert.equal(await p.page.inputValue('#name'), 'Asha');
   await p.page.fill('#pin', '9999'); await p.page.click('form .primary'); await p.has('The name or PIN is not right.');
-  await p.page.fill('#pin', '1234'); await p.page.click('form .primary'); await p.has('123');
+  await p.page.fill('#pin', '4826'); await p.page.click('form .primary'); await p.has('123');
   p.world.main.getSheetByName('People').deleteRow(2);
   await p.type(150); await p.page.click('#save'); await p.has('Please sign in again.'); await p.page.waitForSelector('#pin');
+});
+
+test('without the family link, signing in asks for the family code, and remembers it', { skip }, async (t) => {
+  const p = await phone(t, { name: 'Asha', link: false }); await p.open();
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.fill('#pin', '4826'); await p.page.click('form .primary');
+  await p.has('That family code is not right.');
+  await p.page.fill('#code', p.world.code().toLowerCase()); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.waitForSelector('#pin'); assert.equal(await p.page.locator('#code').count(), 0);
+});
+
+test('after the owner makes a new family code, signing in asks for it', { skip }, async (t) => {
+  const p = await phone(t, { name: 'Asha' }); await p.open(); p.world.edit('Setup', 3, 2, '');
+  await p.type(120); await p.save(); // a phone that is signed in goes on working
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.fill('#pin', '4826'); await p.page.click('form .primary');
+  await p.has('That family code is not right.'); assert.equal(await p.page.inputValue('#pin'), '4826');
+  await p.page.fill('#code', p.world.code()); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
+});
+
+test('an icon with the old family link works once the new code is known', { skip }, async (t) => {
+  const p = await phone(t, { name: 'Asha' }), old = p.home + '?code=' + p.world.code(); await p.open(); p.world.edit('Setup', 3, 2, '');
+  const signIn = async (address) => { await p.page.goto(address); await p.page.waitForSelector('#number'); await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.fill('#pin', '4826'); await p.page.click('form .primary'); await p.page.waitForSelector('#number'); };
+  await signIn(p.home + '?code=' + p.world.code()); await signIn(old); // no code is typed
+});
+
+test('an easy PIN is refused, and wrong PINs are told to the person', { skip }, async (t) => {
+  const p = await phone(t); await p.open();
+  await p.page.fill('#name', 'Asha'); await p.page.fill('#pin', '1234'); await p.page.click('form .primary'); await p.has('That PIN is too easy to guess.');
+  await p.page.fill('#pin', '4826'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
+  for (let i = 0; i < 3; i++) p.world.api({ action: 'login', name: 'Asha', pin: '7777', code: p.world.code() });
+  await p.page.reload(); await p.has('There were 3 tries with a wrong PIN');
+  await p.page.reload(); await p.page.waitForSelector('#number'); await p.page.waitForTimeout(1100); assert.equal(await p.page.locator('.toast').count(), 0);
+});
+
+test('someone who forgot the PIN chooses a new one after the owner ticks Reset PIN', { skip }, async (t) => {
+  const p = await phone(t, { name: 'Asha' }); p.seed(day, '08:00', 'fasting', 123); await p.open();
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.click('#forgot'); await p.has('tick “Reset PIN” next to your name');
+  await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.has('Your PIN has not been reset yet.');
+  p.world.edit('People', 2, 4, true); await p.page.click('form .primary'); await p.has('123');
+  p.world.edit('People', 2, 4, true); await p.type(150); await p.page.click('#save'); await p.has('Please sign in again.'); // signed out at once
+  await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.has('Your PIN was reset. Choose a new one.');
+  assert.equal(await p.page.inputValue('#pin'), ''); await p.page.fill('#pin', '6183'); await p.page.click('form .primary'); await p.has('123');
 });
 
 test('what people type is shown as text, never run', { skip }, async (t) => {

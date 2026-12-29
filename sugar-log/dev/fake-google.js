@@ -41,7 +41,7 @@ const col = (n) => String.fromCharCode(64 + n);
 function makeWorld({ memory } = {}) {
   const store = memory ? sharedStore(memory) : null;
   let opened = false;
-  const world = { books: [], mails: [], failEditor: false, now: null, url: 'https://script.google.com/macros/s/TEST/exec', holdLock: false };
+  const world = { books: [], mails: [], failShare: false, now: null, url: 'https://script.google.com/macros/s/TEST/exec', holdLock: false };
   let nextId = 100;
 
   class Range {
@@ -60,6 +60,13 @@ function makeWorld({ memory } = {}) {
     getValues() { return this.grid((r, c) => this.sheet.at(r, c).value); }
     getDisplayValues() { return this.grid((r, c) => this.sheet.at(r, c).shown); }
     getValue() { return this.getValues()[0][0]; }
+    insertCheckboxes() { return this.each((r, c) => { if (this.sheet.at(r, c).value === '') this.sheet.put(r, c, false); }); }
+    getSheet() { return this.sheet; }
+    getRow() { return this.r; }
+    getColumn() { return this.c; }
+    getNumRows() { return this.nr; }
+    getLastRow() { return this.r + this.nr - 1; }
+    getLastColumn() { return this.c + this.nc - 1; }
     getDisplayValue() { return this.getDisplayValues()[0][0]; }
     sort(keys) {
       const rows = [];
@@ -86,7 +93,7 @@ function makeWorld({ memory } = {}) {
       const k = r + ',' + c, f = this.formats[k] || 'General';
       if (v === '' || v === null) { delete this.cells[k]; return; }
       if (v instanceof world.context.Date || v instanceof Date) { this.cells[k] = { value: v, shown: v.toISOString().slice(0, 10) }; return; }
-      if (typeof v !== 'string') { this.cells[k] = { value: v, shown: String(v) }; return; }
+      if (typeof v !== 'string') { this.cells[k] = { value: v, shown: typeof v === 'boolean' ? String(v).toUpperCase() : String(v) }; return; }
       if (v[0] === "'") { this.cells[k] = { value: v.slice(1), shown: v.slice(1) }; return; }
       if (v[0] === '=') { this.cells[k] = { formula: v, value: '#FORMULA', shown: '#FORMULA' }; return; }
       if (f !== '@' && /^\d{4}-\d\d-\d\d$/.test(v)) { this.cells[k] = { value: new world.context.Date(v + 'T00:00:00Z'), shown: v }; return; }
@@ -116,7 +123,7 @@ function makeWorld({ memory } = {}) {
   for (const m of ['setColumnWidth', 'setFrozenRows', 'hideColumns']) Sheet.prototype[m] = function () { return this; };
 
   class Book {
-    constructor(name) { Object.assign(this, { name, id: 'book' + (world.books.length + 1), sheets: [new Sheet('Sheet1')], editors: [] }); world.books.push(this); }
+    constructor(name) { Object.assign(this, { name, id: 'book' + (world.books.length + 1), sheets: [new Sheet('Sheet1')], viewers: [] }); world.books.push(this); }
     getId() { return this.id; }
     rename(n) { this.name = n; return this; }
     getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
@@ -124,7 +131,7 @@ function makeWorld({ memory } = {}) {
     getSheetByName(n) { return this.sheets.find((s) => s.name.toLowerCase() === n.toLowerCase()) || null; }
     insertSheet(n, at) { if (this.getSheetByName(n)) throw new Error('name in use'); const s = new Sheet(n); this.sheets.splice(at, 0, s); return s; }
     getSpreadsheetTimeZone() { return 'Asia/Kolkata'; }
-    addEditor(e) { if (world.failEditor) throw new Error('Invalid email'); this.editors.push(e); return this; }
+    addViewer(e) { if (world.failShare) throw new Error('Invalid email'); this.viewers.push(e); return this; }
   }
   const main = new Book('Family');
   let props = {};
@@ -184,12 +191,18 @@ function makeWorld({ memory } = {}) {
   });
   world.context = vm.runInContext('({Date})', context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), context);
-  world.main = main; world.open = () => { opened = false; return open(); };
+  world.sandbox = context; world.main = main; world.open = () => { opened = false; return open(); };
   // Whatever a request leaves unflushed, Google saves when the request ends.
   const execute = (code) => { opened = !store; try { return vm.runInContext(code, context); } finally { publish(); } };
   world.doGet = () => execute('doGet()');
   world.api = (request) => { context.__r = JSON.stringify(request); return JSON.parse(JSON.stringify(execute('api(JSON.parse(__r))'))); };
   world.code = () => main.getSheetByName('Setup').getRange(3, 2).getDisplayValue();
+  /** A person types in the Google Sheet. */
+  world.edit = (sheet, row, column, value) => {
+    context.__e = { range: main.getSheetByName(sheet).getRange(row, column).setValue(value) };
+    vm.runInContext('onEdit(__e)', context);
+  };
+  world.props = () => ({ ...allProps() });
   world.shiftClock = (ms) => vm.runInContext('Date.now = (function (f) { return function () { return f() + ' + ms + '; }; })(Date.now)', context);
   return world;
 }

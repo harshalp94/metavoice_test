@@ -7,7 +7,7 @@ let n = 0;
 const entry = (x) => ({ id: 'entry-' + String(++n).padStart(6, '0'), date: day, time: '08:00', slot: 'fasting', sugar: 100, food: '', insulin: null, meds: [], notes: '', ...x });
 function start(lang = 'en', name = 'Asha') {
   const w = makeWorld(); w.doGet();
-  const r = w.api({ action: 'signup', name, pin: '1234', code: w.code(), lang });
+  const r = w.api({ action: 'signup', name, pin: '4826', code: w.code(), lang });
   assert.equal(r.ok, true, JSON.stringify(r) + (w.lastError || ''));
   return { w, token: r.data.token, act: (action, x) => w.api({ action, token: r.data.token, ...x }), tab: () => w.main.sheets.find((s) => s.name === name) };
 }
@@ -21,7 +21,7 @@ test('first opening prepares the Google Sheet once and stores the link', () => {
 
 test('sign-up needs the family code, a name nobody has, and a PIN', () => {
   const { w } = start();
-  const up = (x) => w.api({ action: 'signup', name: 'Ravi', pin: '1234', code: w.code(), ...x }).error;
+  const up = (x) => w.api({ action: 'signup', name: 'Ravi', pin: '4826', code: w.code(), ...x }).error;
   assert.equal(up({ code: 'WRONG' }), 'bad_code'); assert.equal(up({ code: '' }), 'bad_code');
   assert.equal(up({ pin: '12' }), 'bad_pin_format'); assert.equal(up({ name: ' ' }), 'bad_name');
   assert.equal(up({ name: '  asha ' }), 'name_taken'); assert.equal(up({}), undefined);
@@ -29,7 +29,7 @@ test('sign-up needs the family code, a name nobody has, and a PIN', () => {
 
 test('every person has a tab of their own and sees only their own readings', () => {
   const { w, act } = start();
-  const b = w.api({ action: 'signup', name: 'Ravi', pin: '9999', code: w.code() }).data;
+  const b = w.api({ action: 'signup', name: 'Ravi', pin: '7391', code: w.code() }).data;
   act('save', { entry: entry({ sugar: 111 }) });
   w.api({ action: 'save', token: b.token, entry: entry({ sugar: 222 }) });
   assert.deepEqual(act('session').data.entries.map((e) => e.sugar), [111]);
@@ -41,9 +41,9 @@ test('every person has a tab of their own and sees only their own readings', () 
 
 test('Marathi names of the same length are different people', () => {
   const { w } = start('mr', 'आशा');
-  assert.equal(w.api({ action: 'signup', name: 'उषा', pin: '5555', code: w.code() }).ok, true);
-  assert.equal(w.api({ action: 'login', name: 'उषा', pin: '1234' }).error, 'bad_login');
-  assert.equal(w.api({ action: 'login', name: 'उषा', pin: '5555' }).data.name, 'उषा');
+  assert.equal(w.api({ action: 'signup', name: 'उषा', pin: '7391', code: w.code() }).ok, true);
+  assert.equal(w.api({ action: 'login', name: 'उषा', pin: '4826', code: w.code() }).error, 'bad_login');
+  assert.equal(w.api({ action: 'login', name: 'उषा', pin: '7391', code: w.code() }).data.name, 'उषा');
 });
 
 test('a day takes any number of readings, also two in the same slot, in time order', () => {
@@ -110,21 +110,21 @@ test('typed text never becomes a formula, in the sheet or in a CSV', () => {
   assert.match(csv, /"'=IMPORTXML\(""http/);
 });
 
-test('five wrong PINs lock the name, and the owner can set a new PIN', () => {
-  const { w } = start(); const login = (pin) => w.api({ action: 'login', name: 'asha', pin });
-  assert.equal(login('1234').ok, true); assert.equal(w.api({ action: 'login', name: 'nobody', pin: '1234' }).error, 'bad_login');
+test('five wrong PINs lock the name, and Reset PIN unlocks it', () => {
+  const { w } = start(); const login = (pin) => w.api({ action: 'login', name: 'asha', pin, code: w.code() });
+  assert.equal(login('4826').ok, true); assert.equal(w.api({ action: 'login', name: 'nobody', pin: '4826', code: w.code() }).error, 'bad_login');
   for (let i = 0; i < 5; i++) assert.equal(login('0000').error, 'bad_login');
-  assert.equal(login('1234').error, 'locked'); w.shiftClock(16 * 60000); assert.equal(login('1234').ok, true);
-  w.main.getSheetByName('People').getRange(2, 4).setValue('0456');
-  assert.equal(login('1234').error, 'bad_login'); assert.equal(login('0456').ok, true);
-  assert.equal(w.main.getSheetByName('People').getRange(2, 4).getValue(), '');
+  assert.equal(login('4826').error, 'locked'); w.shiftClock(16 * 60000); assert.equal(login('4826').ok, true);
+  for (let i = 0; i < 9; i++) login('0000');
+  assert.equal(login('4826').error, 'locked'); w.edit('People', 2, 4, true);
+  assert.equal(w.api({ action: 'resetPin', name: 'Asha', pin: '0456', code: w.code() }).ok, true); assert.equal(login('0456').ok, true);
 });
 
 test('signing out, changing the PIN and being removed all end access', () => {
   const { w, act, token } = start();
-  const other = w.api({ action: 'login', name: 'Asha', pin: '1234' }).data.token;
-  assert.equal(act('changePin', { oldPin: '1111', newPin: '5678' }).error, 'bad_old_pin');
-  assert.equal(act('changePin', { oldPin: '1234', newPin: '5678' }).ok, true);
+  const other = w.api({ action: 'login', name: 'Asha', pin: '4826', code: w.code() }).data.token;
+  assert.equal(act('changePin', { oldPin: '1111', newPin: '5683' }).error, 'bad_old_pin');
+  assert.equal(act('changePin', { oldPin: '4826', newPin: '5683' }).ok, true);
   assert.equal(w.api({ action: 'session', token: other }).error, 'signed_out'); assert.equal(act('session').ok, true);
   assert.equal(w.api({ action: 'session', token: token.replace(/.$/, 'x') }).error, 'signed_out');
   w.main.getSheetByName('People').deleteRow(2); assert.equal(act('session').error, 'signed_out');
@@ -165,9 +165,9 @@ test('CSV, email and Google Sheet copies', () => {
   assert.deepEqual(w.mails[0].attachments.map((a) => a.name.split('.').pop()), ['xlsx', 'csv']);
   const g = act('exportGoogleSheet', { email: 'a@example.com' });
   assert.equal(g.ok, true, w.lastError); const copy = w.books[1];
-  assert.deepEqual(copy.editors, ['a@example.com']); assert.deepEqual(copy.sheets.map((s) => s.name), ['नोंदी', 'रोजचा तक्ता', 'सारांश']);
+  assert.deepEqual(copy.viewers, ['a@example.com']); assert.deepEqual(copy.sheets.map((s) => s.name), ['नोंदी', 'रोजचा तक्ता', 'सारांश']);
   assert.equal(copy.sheets[0].getRange(3, 6).getValue(), 'भात, वरण');
-  w.failEditor = true; assert.equal(act('exportGoogleSheet', { email: 'b@example.com' }).error, 'bad_google_email');
+  w.failShare = true; assert.equal(act('exportGoogleSheet', { email: 'b@example.com' }).error, 'bad_google_email');
   for (let i = 0; i < 7; i++) act('emailReport', { email: 'a@example.com' });
   assert.equal(act('emailReport', { email: 'a@example.com' }).error, 'too_many_sends');
 });
@@ -181,20 +181,30 @@ test('a long log still fits in an email, newest readings first to be kept', () =
   assert.match(w.mails[0].attachments[1].data.toString('utf8'), /,100,/, 'the files hold every reading');
 });
 
-test('a new PIN in the People tab works in Marathi digits, and a wrong one changes nothing', () => {
-  const { w, act } = start(), cell = w.main.getSheetByName('People').getRange(2, 4), login = (pin) => w.api({ action: 'login', name: 'Asha', pin }).ok;
-  for (const typed of ['123', 'abcd']) {
-    cell.setValue(typed);
-    assert.equal(act('session').ok, true, 'still signed in after ' + typed); assert.equal(login('1234'), true); assert.equal(act('session').ok, true);
-  }
-  cell.setValue('५६ ७८'); assert.equal(act('session').error, 'signed_out');
-  assert.equal(login('1234'), false); assert.equal(login('5678'), true); assert.equal(login('५६७८'), true);
+test('the owner ticks Reset PIN, and the person chooses the new one', () => {
+  const { w, act } = start(), call = (action, pin, name = 'Asha') => w.api({ action, name, pin, code: w.code() });
+  act('save', { entry: entry({}) }); assert.equal(call('resetPin', '7391').error, 'no_reset', 'not without the tick');
+  w.edit('People', 2, 4, true); assert.equal(act('session').error, 'signed_out'); assert.equal(call('login', '4826').error, 'choose_pin');
+  assert.equal(call('resetPin', '1234').error, 'weak_pin'); assert.equal(call('resetPin', '7391', 'Nobody').error, 'no_reset');
+  const r = call('resetPin', '७३९१'); assert.equal(r.ok, true); assert.equal(r.data.entries.length, 1);
+  assert.equal(w.main.getSheetByName('People').getRange(2, 4).getValue(), false, 'the tick is gone, so it works once');
+  assert.equal(call('resetPin', '6183').error, 'no_reset'); assert.equal(call('login', '4826').error, 'bad_login'); assert.equal(call('login', '7391').ok, true);
+  assert.equal(act('session').error, 'signed_out', 'phones from before stay signed out');
+});
+
+test('no PIN is ever written to the Google Sheet', () => {
+  const { w, act } = start('en', 'Asha'); const pins = ['4826', '5683', '739152', '614207'];
+  act('changePin', { oldPin: '4826', newPin: '5683' }); w.edit('People', 2, 4, true);
+  w.api({ action: 'resetPin', name: 'Asha', pin: '739152', code: w.code() }); w.api({ action: 'signup', name: 'Ravi', pin: '614207', code: w.code() });
+  const cells = w.main.sheets.filter((s) => s.name !== 'Setup').flatMap((s) => Object.entries(s.cells).filter(([k]) => !(s.name === 'People' && k.endsWith(',5'))).map(([, c]) => c.shown + '|' + (c.formula || '')));
+  for (const pin of pins) { assert.ok(!cells.some((c) => c.includes(pin)), pin); assert.ok(!Object.values(w.props()).some((v) => new RegExp('"' + pin + '"').test(v))); }
+  assert.deepEqual(w.main.getSheetByName('People').getRange(1, 1, 1, 5).getValues()[0].map((x) => /new pin/i.test(x)), [false, false, false, false, false]);
 });
 
 test('strangers cannot use the app to flood the owner’s account', () => {
   const { w } = start(); let joined = 0, sent = 0;
   for (let i = 0; i < 40; i++) {
-    const r = w.api({ action: 'signup', name: 'Person ' + i, pin: '1234', code: w.code() }); if (!r.ok) { assert.equal(r.error, 'too_many_people'); continue; }
+    const r = w.api({ action: 'signup', name: 'Person ' + i, pin: '4826', code: w.code() }); if (!r.ok) { assert.equal(r.error, 'too_many_people'); continue; }
     joined++; w.api({ action: 'save', token: r.data.token, entry: entry({}) });
     for (let k = 0; k < 11; k++) if (w.api({ action: 'emailReport', token: r.data.token, email: 'a@example.com' }).ok) sent++;
   }
@@ -203,11 +213,11 @@ test('strangers cannot use the app to flood the owner’s account', () => {
 
 test('a Google Sheet that could not be shared stays blank and is never used again', () => {
   const { w, act } = start(); act('save', { entry: entry({}) });
-  w.failEditor = true; assert.equal(act('exportGoogleSheet', { email: 'wrong@example.com' }).error, 'bad_google_email');
+  w.failShare = true; assert.equal(act('exportGoogleSheet', { email: 'wrong@example.com' }).error, 'bad_google_email');
   assert.doesNotMatch(w.books[1].name, /Asha/); assert.equal(w.books[1].sheets[0].getLastRow(), 0);
-  w.failEditor = false; assert.equal(act('exportGoogleSheet', { email: 'a@example.com' }).ok, true);
+  w.failShare = false; assert.equal(act('exportGoogleSheet', { email: 'a@example.com' }).ok, true);
   assert.equal(w.books.length, 3); assert.equal(w.books[1].sheets[0].getLastRow(), 0);
-  assert.match(w.books[2].name, /Asha/); assert.deepEqual(w.books[2].editors, ['a@example.com']);
+  assert.equal(w.books[2].sheets[0].getLastRow(), 2); assert.deepEqual(w.books[2].viewers, ['a@example.com']);
 });
 
 test('ids stay text, exports wait for their turn, and opening the app does not', () => {

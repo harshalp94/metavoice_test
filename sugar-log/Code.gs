@@ -1,12 +1,14 @@
 /**
  * Sugar log: a phone app for blood sugar readings, kept in this Google Sheet.
  *
- * - People sign in with a name and a PIN that belong to this app only.
+ * - People sign in with a name and a PIN that belong to this app only. PINs are
+ *   never written to the Google Sheet: the script keeps a scrambled form of them.
  * - Each person gets a tab of their own. Every reading is one row, so any
  *   number of readings fits in a day. Sugar is in mg/dL.
  * - Readings go out as Excel, CSV, a separate Google Sheet or an email.
  *
  * The page calls api() only. Functions that end in _ cannot be called from it.
+ * onEdit() can, but does nothing without a real edit in the Google Sheet.
  */
 
 const SLOTS = ['fasting', 'beforeBreakfast', 'afterBreakfast', 'beforeLunch', 'afterLunch',
@@ -47,15 +49,21 @@ const LABELS = {
 
 const FILL = { low: '#D6E6FF', normal: '#D9F2DC', high: '#FFDAD6', head: '#EADDF0' };
 const COLS = 10; // the nine columns above and a hidden id
-const SESSION_DAYS = 180;
+const SESSION_DAYS = 60; // counted from the last use
+const CODE_LENGTH = 8;
+const FREE_TRIES = 5; // wrong PINs before a name is locked
+const TRY_BACK_MS = 4 * 3600000; // one wrong PIN is forgotten after this long
+const READINGS_PER_DAY = 50;
+const READINGS = 20000; // for one person
 const SENDS_PER_DAY = 10; // emails and Google Sheet copies, for one person
-const FAMILY_SENDS_PER_DAY = 50;
-const NEW_PEOPLE_PER_DAY = 20;
+const FAMILY_SENDS_PER_DAY = 30;
+const ADDRESSES = 3; // different ones that a person can send to within 30 days
+const NEW_PEOPLE_PER_DAY = 10;
 const EMAIL_ROWS = 100;
 const EMAIL_BYTES = 120000; // Google refuses an email over 200 KB
 
 const ACTIONS = {
-  signup: signup_, login: login_, logout: logout_, session: session_,
+  signup: signup_, login: login_, resetPin: resetPin_, logout: logout_, session: session_,
   save: save_, remove: remove_, settings: settings_, changePin: changePin_,
   exportFile: exportFile_, exportGoogleSheet: exportGoogleSheet_, emailReport: emailReport_
 };
@@ -75,6 +83,14 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .addMetaTag('mobile-web-app-capable', 'yes')
     .addMetaTag('apple-mobile-web-app-capable', 'yes');
+}
+
+/** Google runs this when someone edits the Google Sheet by hand. */
+function onEdit(e) {
+  const r = e && e.range;
+  if (!r || typeof r.getSheet !== 'function') return;
+  const sheet = r.getSheet();
+  if (sheet.getName() === 'Setup' && r.getRow() <= 3 && r.getLastRow() >= 3 && r.getLastColumn() >= 2) familyCode_(sheet);
 }
 
 function api(request) {
@@ -129,8 +145,8 @@ function ensureSetup_() {
     ['App link · ॲपची लिंक', ''],
     ['Send this link to your family · ही लिंक कुटुंबाला पाठवा', ''],
     ['', ''],
-    ['Anyone with the family code can create a log. Change the code above to stop new people from joining.', ''],
-    ['To reset a PIN or unlock a name, type a new PIN of 4 to 6 digits next to the name in the People tab. To remove someone, delete their row there.', ''],
+    ['Anyone with the family code can create a log. Delete the code above to get a new one: the old link then stops working for signing in.', ''],
+    ['If someone forgot their PIN or is locked out, tick Reset PIN next to the name in the People tab. They then choose a new PIN in the app. To remove someone, delete their row there and get a new family code.', ''],
     ['You can read and correct readings in each person’s tab. Everyone who can open this Google Sheet can see them.', '']
   ]);
   setup.getRange(5, 2).setFormula('=IF(B4="","",B4&"?code="&B3)');
@@ -140,12 +156,12 @@ function ensureSetup_() {
   setup.setColumnWidth(2, 620);
 
   const people = book.getSheetByName('People') || book.insertSheet('People', 1);
-  people.getRange(1, 1, 1, 5).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'New PIN, 4–6 digits · नवीन पिन, 4–6 अंक', 'id']])
+  people.getRange(1, 1, 1, 5).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'Reset PIN · पिन रीसेट करा', 'id']])
     .setFontWeight('bold').setBackground(FILL.head);
-  [1, 2, 4, 5].forEach(function (c) { people.getRange(2, c, people.getMaxRows() - 1, 1).setNumberFormat('@'); });
+  [1, 2, 5].forEach(function (c) { people.getRange(2, c, people.getMaxRows() - 1, 1).setNumberFormat('@'); });
   people.setFrozenRows(1);
   people.setColumnWidth(1, 200);
-  people.setColumnWidth(4, 300);
+  people.setColumnWidth(4, 200);
   people.hideColumns(5);
 
   p.setProperty('secret', Utilities.getUuid() + Utilities.getUuid());
@@ -173,7 +189,23 @@ function countToday_(what, limit, code) {
 function newCode_() {
   const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid())
-    .slice(0, 8).map(function (b) { return letters[(b & 255) % letters.length]; }).join('');
+    .slice(0, CODE_LENGTH).map(function (b) { return letters[(b & 255) % letters.length]; }).join('');
+}
+
+/** The family code from the Setup tab. A missing or short one is replaced with a new one. */
+function familyCode_(setup) {
+  const cell = setup.getRange(3, 2);
+  const code = cell.getDisplayValue().trim().toUpperCase();
+  if (code.length >= CODE_LENGTH) return code;
+  const fresh = newCode_();
+  cell.setNumberFormat('@').setValue(fresh);
+  return fresh;
+}
+
+function checkCode_(book, typed) {
+  const setup = book.getSheetByName('Setup');
+  if (!setup) fail_('sheet_changed');
+  if (String(typed || '').trim().toUpperCase() !== familyCode_(setup)) fail_('bad_code');
 }
 
 /* ---------- people ---------- */
@@ -185,53 +217,70 @@ function hmac_(text) {
 }
 
 function cleanName_(name) {
-  return String(name || '').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return String(name || '').slice(0, 200).normalize('NFKC').replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/(?![\u200c\u200d])[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu, '') // letters that nobody can see
+    .replace(/(^|[^\u0900-\u097f])[\u200c\u200d]+/g, '$1') // these two shape Marathi letters, and mean nothing elsewhere
+    .replace(/\s+/g, ' ').trim();
 }
 
-function userId_(name) { return hmac_('name:' + cleanName_(name).toLowerCase()).slice(0, 24); }
+/** Two names that look the same are the same person. */
+function userId_(name) { return hmac_('name:' + cleanName_(name).replace(/[\u200c\u200d]/g, '').toLowerCase()).slice(0, 24); }
 function pinHash_(user, pin) { return hmac_('pin:' + user.salt + ':' + pin); }
 /** Marathi digits count as digits, and spaces do not count. Gives '' if it is no PIN. */
 function pin_(text) {
   const p = String(text).replace(/\s/g, '').replace(/[०-९]/g, function (d) { return d.charCodeAt(0) - 0x966; });
   return /^[0-9]{4,6}$/.test(p) ? p : '';
 }
-function checkPin_(text) { return pin_(text) || fail_('bad_pin_format'); }
+/** Repeats (1111, 1212), runs (1234, 4321) and years are the first that anyone tries. */
+function weakPin_(p) {
+  return /^(\d\d?)\1+$/.test(p) || /^(19|20)\d\d$/.test(p) || '01234567890'.indexOf(p) >= 0 || '09876543210'.indexOf(p) >= 0;
+}
+function checkPin_(text) {
+  const p = pin_(text) || fail_('bad_pin_format');
+  if (weakPin_(p)) fail_('weak_pin');
+  return p;
+}
 function loadUser_(id) { const raw = props_().getProperty('user:' + id); return raw ? JSON.parse(raw) : null; }
 function saveUser_(user) { props_().setProperty('user:' + user.id, JSON.stringify(user)); }
 
-/** The People tab says who may use the app: no row there, no access. */
+/**
+ * The People tab says who may use the app: no row there, no access. But a tab
+ * that was renamed or had columns moved says nothing about anyone, so then
+ * everything stops until the owner undoes it.
+ */
 function peopleRow_(book, id) {
   const sheet = book.getSheetByName('People');
-  if (!sheet || sheet.getLastRow() < 2) return null;
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getDisplayValues();
-  for (let i = 0; i < rows.length; i++) {
-    if (rows[i][4] === id) return { sheet: sheet, row: i + 2, newPin: pin_(rows[i][3]) };
+  const rows = sheet ? sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), 5).getValues() : [[]];
+  const people = rows.slice(1).filter(function (row) { return row[0] !== ''; });
+  if (rows[0][4] !== 'id' || (people.length && !people.some(function (row) { return row[4] !== ''; }))) fail_('sheet_changed');
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i][4] === id) return { box: sheet.getRange(i + 1, 4), reset: rows[i][3] === true };
   }
   return null;
 }
 
 function signup_(r) {
   const book = ensureSetup_();
-  const setup = book.getSheetByName('Setup');
-  const code = setup ? String(setup.getRange(3, 2).getDisplayValue()).trim().toUpperCase() : '';
-  if (!code || String(r.code || '').trim().toUpperCase() !== code) fail_('bad_code');
+  checkCode_(book, r.code);
   const name = cleanName_(r.name);
-  if (!name || name.length > 40) fail_('bad_name');
+  // Cyrillic, Greek and Cherokee have letters that look just like English ones.
+  if (!name || name.length > 40 || /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Cherokee}]/u.test(name)) fail_('bad_name');
   const pin = checkPin_(r.pin);
   const id = userId_(name);
-  if (loadUser_(id) && peopleRow_(book, id)) fail_('name_taken');
+  if (peopleRow_(book, id)) fail_('name_taken');
   countToday_('joined', NEW_PEOPLE_PER_DAY, 'too_many_people');
 
   const user = {
     id: id, name: name, lang: r.lang === 'mr' ? 'mr' : 'en', salt: Utilities.getUuid(),
-    targets: DEFAULT_TARGETS, meds: [], fails: 0, lockedUntil: 0, sessions: [], sends: null, email: ''
+    targets: DEFAULT_TARGETS, meds: [], fails: 0, failsAt: 0, wrong: 0, lockedUntil: 0, sessions: [], sends: null, email: ''
   };
   user.pin = pinHash_(user, pin);
   const sheet = createTab_(book, user);
   user.sheetId = sheet.getSheetId();
   const people = book.getSheetByName('People');
-  people.getRange(people.getLastRow() + 1, 1, 1, 5)
-    .setValues([[sheetText_(name), sheetText_(sheet.getName()), new Date(), '', id]]);
+  const line = people.getLastRow() + 1;
+  people.getRange(line, 1, 1, 5).setValues([[sheetText_(name), sheetText_(sheet.getName()), new Date(), false, id]]);
+  people.getRange(line, 4).insertCheckboxes();
   const token = openSession_(user);
   saveUser_(user);
   return view_(user, [], token);
@@ -239,36 +288,61 @@ function signup_(r) {
 
 function login_(r) {
   const book = ensureSetup_();
+  checkCode_(book, r.code);
   const id = userId_(r.name);
   const user = loadUser_(id);
   const row = user && peopleRow_(book, id);
   if (!row) fail_('bad_login');
 
-  if (row.newPin) { // the owner reset it in the People tab
-    user.pin = pinHash_(user, row.newPin);
-    user.sessions = []; user.fails = 0; user.lockedUntil = 0;
-    row.sheet.getRange(row.row, 4).setValue('');
-    saveUser_(user);
-  }
+  if (row.reset) fail_('choose_pin');
   const wait = user.lockedUntil - Date.now();
   if (wait > 0) fail_('locked', Math.ceil(wait / 60000));
   if (pinHash_(user, pin_(r.pin)) !== user.pin) {
     countWrongPin_(user);
     fail_('bad_login');
   }
-  user.fails = 0;
+  forgiveSome_(user);
+  const token = openSession_(user);
+  return view_(user, readLog_(book, user, true), token, tellWrongPins_(user));
+}
+
+/** After the owner ticked Reset PIN, the person chooses a new one here. */
+function resetPin_(r) {
+  const book = ensureSetup_();
+  checkCode_(book, r.code);
+  const id = userId_(r.name), user = loadUser_(id), row = user && peopleRow_(book, id);
+  if (!row || !row.reset) fail_('no_reset');
+  user.pin = pinHash_(user, checkPin_(r.pin));
+  user.sessions = []; user.fails = 0; user.lockedUntil = 0; user.wrong = 0; user.sentTo = [];
   const token = openSession_(user);
   saveUser_(user);
+  row.box.setValue(false);
   return view_(user, readLog_(book, user, true), token);
 }
 
-/** After each five wrong PINs: 15 minutes, then 30, 60 and so on, up to a day. */
+/**
+ * The fifth wrong PIN locks the name for 15 minutes, and each one after that
+ * for twice as long, up to a day. Signing in does not wipe the count, or
+ * someone guessing could start over each time the real person signs in.
+ */
 function countWrongPin_(user) {
-  user.fails += 1;
-  if (user.fails % 5 === 0) {
-    user.lockedUntil = Date.now() + Math.min(15 * Math.pow(2, user.fails / 5 - 1), 1440) * 60000;
+  user.fails = failsNow_(user) + 1;
+  user.failsAt = Date.now();
+  user.wrong += 1;
+  if (user.fails >= FREE_TRIES) {
+    user.lockedUntil = Date.now() + Math.min(15 * Math.pow(2, user.fails - FREE_TRIES), 1440) * 60000;
   }
   saveUser_(user);
+}
+function failsNow_(user) { return Math.max(0, user.fails - Math.floor((Date.now() - user.failsAt) / TRY_BACK_MS)); }
+function forgiveSome_(user) { user.fails = Math.min(failsNow_(user), FREE_TRIES - 2); user.failsAt = Date.now(); }
+
+/** How many wrong PINs to tell the person about: one or two are mostly their own. */
+function tellWrongPins_(user) {
+  const n = user.wrong;
+  user.wrong = 0;
+  saveUser_(user);
+  return n >= 3 ? n : 0;
 }
 
 function openSession_(user) {
@@ -286,22 +360,24 @@ function auth_(r) {
   const h = hmac_('session:' + parts[1]);
   if (!user.sessions.some(function (s) { return s.h === h && s.until > Date.now(); })) fail_('signed_out');
   const row = peopleRow_(book, user.id);
-  if (!row || row.newPin) fail_('signed_out');
+  if (!row || row.reset) fail_('signed_out');
   return { book: book, user: user, session: h };
 }
 
-function view_(user, entries, token) {
+function view_(user, entries, token, wrongPins) {
   const out = {
     name: user.name, lang: user.lang, targets: user.targets, meds: user.meds, email: user.email,
     entries: entries.map(publicEntry_), labels: LABELS, slots: SLOTS
   };
   if (token) out.token = token;
+  if (wrongPins) out.wrongPins = wrongPins;
   return out;
 }
 
 function session_(r) {
   const a = auth_(r);
-  return view_(a.user, readLog_(a.book, a.user, true));
+  a.user.sessions.forEach(function (s) { if (s.h === a.session) s.until = Date.now() + SESSION_DAYS * 86400000; });
+  return view_(a.user, readLog_(a.book, a.user, true), null, tellWrongPins_(a.user));
 }
 
 function logout_(r) {
@@ -316,7 +392,7 @@ function changePin_(r) {
   if (a.user.lockedUntil > Date.now()) fail_('locked', Math.ceil((a.user.lockedUntil - Date.now()) / 60000));
   if (pinHash_(a.user, pin_(r.oldPin)) !== a.user.pin) { countWrongPin_(a.user); fail_('bad_old_pin'); }
   a.user.pin = pinHash_(a.user, checkPin_(r.newPin));
-  a.user.fails = 0;
+  forgiveSome_(a.user);
   a.user.sessions = a.user.sessions.filter(function (s) { return s.h === a.session; });
   saveUser_(a.user);
   return true;
@@ -473,7 +549,7 @@ function cleanText_(text, max) {
 
 function cleanMeds_(list) {
   const out = [];
-  (Array.isArray(list) ? list : []).forEach(function (m) {
+  (Array.isArray(list) ? list.slice(0, 40) : []).forEach(function (m) {
     const text = cleanText_(String(m).replace(/,/g, ' '), 60);
     if (text && out.indexOf(text) < 0) out.push(text);
   });
@@ -494,7 +570,7 @@ function save_(r) {
   const a = auth_(r), user = a.user, x = r.entry || {};
   const latest = new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10); // today, in any time zone
   if (!isDate_(x.date) || x.date < '2000-01-01' || x.date > latest) fail_('bad_date');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(x.time))) fail_('bad_date');
+  if (typeof x.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) fail_('bad_date');
   if (SLOTS.indexOf(x.slot) < 0) fail_('bad_request');
   const sugar = Number(x.sugar);
   if (!(sugar >= 20 && sugar <= 999) || sugar !== Math.round(sugar)) fail_('bad_sugar');
@@ -512,6 +588,9 @@ function save_(r) {
   const log = readLog_(a.book, user, true);
   // The page sends the same id when it tries again, so a reading is never saved twice.
   const old = log.filter(function (e) { return e.id === entry.id; })[0];
+  if (!old && (log.length >= READINGS || log.filter(function (e) { return e.date === entry.date; }).length >= READINGS_PER_DAY)) {
+    fail_('too_many_readings');
+  }
   const row = old ? old.row : sheet.getLastRow() + 1;
   if (row >= sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 500);
   const labels = LABELS[user.lang];
@@ -633,13 +712,25 @@ function exportFile_(r) {
 
 /** Counts emails and new Google Sheets, so nobody can flood the owner's account. */
 function countSend_(user, email) {
-  if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(String(email || '')) || email.length > 200) fail_('bad_email');
+  if (!/^[^\s\u0000-\u001f@<>,;"]+@[^\s\u0000-\u001f@<>,;"]+\.[^\s\u0000-\u001f@<>,;".]+$/.test(String(email || '')) || email.length > 200) fail_('bad_email');
   locked_(function () {
     const fresh = loadUser_(user.id), day = new Date().toISOString().slice(0, 10);
     const n = fresh.sends && fresh.sends.day === day ? fresh.sends.n : 0;
     if (n >= SENDS_PER_DAY) fail_('too_many_sends');
+    const known = (fresh.sentTo || []).filter(function (x) { return x.at > Date.now() - 30 * 86400000 && x.to !== email.toLowerCase(); });
+    if (known.length >= ADDRESSES) fail_('too_many_addresses');
     countToday_('sent', FAMILY_SENDS_PER_DAY, 'too_many_sends');
     fresh.sends = { day: day, n: n + 1 };
+    saveUser_(fresh);
+  });
+}
+
+/** An address counts once something was really sent to it, so a mistyped one that Google refuses does not. */
+function rememberAddress_(user, email) {
+  locked_(function () {
+    const fresh = loadUser_(user.id);
+    fresh.sentTo = (fresh.sentTo || []).filter(function (x) { return x.at > Date.now() - 30 * 86400000 && x.to !== email.toLowerCase(); })
+      .concat({ to: email.toLowerCase(), at: Date.now() }).slice(-ADDRESSES);
     fresh.email = email;
     saveUser_(fresh);
   });
@@ -667,7 +758,8 @@ function emailReport_(r) {
     ' · ' + L.highest + ': ' + n.highest + ' (mg/dL)';
   const title = L.title + ': ' + report.user.name + ', ' + report.from + ' – ' + report.to;
   MailApp.sendEmail({
-    to: email, subject: title, name: L.title,
+    to: email, name: L.title,
+    subject: L.title + ': ' + report.from + ' – ' + report.to, // no words of anyone's own
     body: title + '\n' + line + '\n\n' + L.attached,
     htmlBody: '<h2>' + esc_(title) + '</h2><p>' + esc_(line) + '</p><p>' + esc_(note) +
       '</p><table border="1" cellpadding="6" style="border-collapse:collapse;font-size:14px">' + html(all[0], 'th') + shown.join('') + '</table>',
@@ -676,10 +768,11 @@ function emailReport_(r) {
       return Utilities.newBlob(f.bytes, f.mime, f.name);
     })
   });
+  rememberAddress_(report.user, email);
   return { email: email };
 }
 
-/** A copy in a Google Sheet of its own, which only the owner and this address can open. */
+/** A copy in a Google Sheet of its own. This address can open and copy it, but not share it on. */
 function exportGoogleSheet_(r) {
   const report = report_(r);
   const email = String(r.email || '').trim();
@@ -688,11 +781,12 @@ function exportGoogleSheet_(r) {
   // blank. It is never used again: someone else might be able to open it.
   const book = SpreadsheetApp.create('Sugar log (blank copy)');
   try {
-    book.addEditor(email);
+    book.addViewer(email);
   } catch (e) {
     fail_('bad_google_email');
   }
-  book.rename(report.labels.title + ' - ' + report.user.name + ' - ' + report.from + ' - ' + report.to);
+  rememberAddress_(report.user, email);
+  book.rename(report.labels.title + ' - ' + report.from + ' - ' + report.to);
   const formats = { head: '@', text: '@', num: 'General', date: 'yyyy-mm-dd', time: 'HH:mm' };
   report.tables.forEach(function (t, i) {
     const sheet = i ? book.insertSheet(t.name, i) : book.getSheets()[0].setName(t.name);

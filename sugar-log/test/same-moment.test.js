@@ -10,7 +10,7 @@ const reading = (phone, i) => ({ id: phone + '-reading-' + String(i).padStart(3,
 function family() {
   const memory = newMemory(), world = makeWorld({ memory });
   world.doGet();
-  const join = (name) => { const r = world.api({ action: 'signup', name, pin: '1234', code: world.code() }); assert.equal(r.ok, true, JSON.stringify(r)); return r.data.token; };
+  const join = (name) => { const r = world.api({ action: 'signup', name, pin: '4826', code: world.code() }); assert.equal(r.ok, true, JSON.stringify(r)); return r.data.token; };
   const entries = (token) => world.api({ action: 'session', token }).data.entries;
   return { memory, world, join, entries };
 }
@@ -56,7 +56,7 @@ test('one reading sent from three phones at the same moment is saved once, besid
 
 test('four people joining at the same moment each get a tab, and one name goes to one person', async () => {
   const f = family(), code = f.world.code();
-  const join = (name) => [{ action: 'signup', name, pin: '1234', code }];
+  const join = (name) => [{ action: 'signup', name, pin: '4826', code }];
   const answers = (await together(f.memory, ['आशा', 'उषा', 'Ravi', 'ravi'].map(join))).flat();
   assert.equal(answers.filter((r) => r.ok).length, 3); assert.deepEqual(answers.filter((r) => !r.ok).map((r) => r.error), ['name_taken']);
   const book = f.world.open();
