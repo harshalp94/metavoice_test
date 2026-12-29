@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sugar log</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light;--jamun:#3f1a4d;--on-jamun:#fff;--soft-jamun:#d9c3e3;--bg:#fff;--card:#f6f0f9;--ink:#24122b;--muted:#655570;--line:#dccfe3;
+  --gold:#ffb81c;--on-gold:#2a1500;--link:#6a2a82;--bad:#b3261e;--low:#1f66d6;--normal:#0a9a22;--high:#dc3c3d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--jamun:#34143f;--bg:#170d1c;--card:#25172c;--ink:#f5ecf8;--muted:#bba9c4;--line:#45314f;--link:#d9a8ee;--bad:#ff9a92;--low:#6ea6ff;--normal:#2fc248;--high:#f06a6a}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 Mukta,"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+#app{height:100%;height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column}
+h1,h2,h3,p{margin:0}h1{font-size:22px;font-weight:800;line-height:1.2}h2{font-size:20px;font-weight:800;line-height:1.25}h3{font-size:17px;font-weight:800}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select,textarea{width:100%;min-height:50px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-weight:600}label small,.muted{color:var(--muted);font-weight:400;font-size:15px}
+label>input,label>textarea,label>select{margin-top:4px;font-weight:400}
+.top{background:var(--jamun);color:var(--on-jamun);padding:14px 18px;flex:none}
+main{flex:1;overflow-y:auto;padding:16px 18px 24px;display:flex;flex-direction:column;gap:16px}
+.add{padding:0;gap:0}
+.primary{min-height:56px;padding:8px 20px;border-radius:14px;background:var(--gold);color:var(--on-gold);font-weight:800;font-size:19px;width:100%}
+.second{min-height:50px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);font-weight:600;background:var(--bg);width:100%}
+.plain{min-height:46px;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px 0;text-align:start}
+.danger{color:var(--bad)}
+button:disabled{opacity:.6;cursor:default}
+.error{color:var(--bad);font-weight:600}
+nav{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{min-height:62px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px;font-weight:600;color:var(--muted)}
+nav button[aria-current]{color:var(--link);box-shadow:inset 0 3px var(--link)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lang{display:inline-flex;flex:none;align-self:start;justify-self:start;border:1.5px solid currentColor;border-radius:12px;overflow:hidden}
+.lang button{min-height:44px;padding:4px 16px;font-weight:600}.lang [aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
+
+.sign{background:var(--jamun);color:var(--on-jamun);overflow-y:auto;flex:1;padding:22px 20px;display:flex;flex-direction:column;gap:20px}
+.sign h1{font-size:38px}.sign form{background:var(--bg);color:var(--ink);border-radius:20px;padding:20px;display:grid;gap:14px}
+.sign .drop{align-self:center;width:92px;height:110px}
+.names{display:flex;flex-wrap:wrap;gap:8px}
+
+.today{display:flex;gap:8px;align-items:center;overflow-x:auto;min-height:36px;white-space:nowrap;font-weight:600}
+.today span.r{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border-radius:18px;padding:3px 12px}
+.big{display:flex;align-items:baseline;justify-content:center;gap:10px;min-height:92px;line-height:1}
+.big b{font-size:84px;font-weight:800;font-variant-numeric:tabular-nums}.big b.none{opacity:.35}.big span{color:var(--soft-jamun);font-size:19px}
+.pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;padding:14px 18px 10px}
+.pair select,.pair button{min-height:52px;font-weight:600;text-align:start}
+.pair button{border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;width:100%;white-space:nowrap;margin-top:4px;background:var(--bg)}
+.when{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 18px 10px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 18px}
+.keys button{min-height:54px;border-radius:14px;background:var(--card);font-size:27px;font-weight:600;line-height:1}
+.keys button:active{background:var(--line)}.keys .word{font-size:17px}
+.extra{padding:6px 18px 0;display:grid;gap:14px}.extra.open{padding-bottom:16px}
+.savebar{padding:8px 18px 14px;display:grid;gap:8px;margin-top:auto;position:sticky;bottom:0;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:46px;padding:6px 14px;border-radius:23px;border:1.5px solid var(--line);font-weight:600;background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--link);border-color:var(--link);color:var(--bg)}
+.inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.inline .second{width:auto}
+
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px}
+.seg button{flex:1 1 auto;min-height:44px;border-radius:10px;font-weight:600;padding:2px 6px;font-size:16px}
+.seg [aria-pressed=true]{background:var(--link);color:var(--bg)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.stats div{padding-inline:12px;border-inline-start:1px solid var(--line)}.stats div:first-child{padding-inline-start:0;border:0}
+.stats b{display:block;font-size:34px;font-weight:800;line-height:1.1}
+.chart{position:relative}.chart svg{display:block;width:100%;height:210px;touch-action:pan-y}
+.chart text{font:13px Mukta,"Noto Sans Devanagari",sans-serif;fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.3;white-space:nowrap}
+.tip b{font-size:18px}
+.day{display:grid}.day h3{padding-bottom:4px}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:60px;padding:8px 0;border-top:1px solid var(--line);text-align:start}
+.row b{font-size:27px;font-weight:800;line-height:1}.row small{display:block;color:var(--muted);font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:15px;white-space:nowrap}
+.mark{width:14px;height:14px;flex:none}
+.list{display:grid}.list>button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;align-items:center;text-align:start;min-height:70px;padding:10px 0;border-top:1px solid var(--line)}
+.list>button:last-child{border-bottom:1px solid var(--line)}.list small{display:block;color:var(--muted);font-size:15px;line-height:1.35}.list b{font-weight:800}
+.list svg{color:var(--link)}
+.block{display:grid;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}.block:last-child{border:0}
+.three{display:grid;gap:10px}
+.empty{background:var(--card);border-radius:18px;padding:24px 20px;display:grid;gap:12px}
+.toast{position:fixed;inset:auto 12px 78px;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;font-weight:600;z-index:5}
+.toast.up{bottom:166px}.toast button{min-height:44px;font-weight:800;text-decoration:underline;text-underline-offset:3px}.toast p{grid-column:1/-1;font-weight:400;font-size:15px}
+dialog{border:0;border-radius:20px;padding:22px 20px;width:min(440px,calc(100vw - 28px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:rgba(20,5,25,.6)}
+dialog>div{display:grid;gap:14px}
+dialog a.primary{display:grid;place-items:center;text-decoration:none}
+.loading{flex:1;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--jamun);color:var(--on-jamun);font-weight:600}
+#print{display:none}
+@media (max-height:700px){.big{min-height:66px}.big b{font-size:62px}.keys button{min-height:46px}}
+@media print{
+  @page{size:A4 landscape;margin:11mm}
+  html,body{height:auto;background:#fff;color:#000}#app,.toast,dialog{display:none!important}
+  #print{display:block;font-size:11px;line-height:1.35}#print h1{font-size:20px}#print h2{font-size:14px;margin:12px 0 4px}
+  #print table{border-collapse:collapse;width:100%}#print th,#print td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}
+  #print th{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}#print thead{display:table-header-group}#print tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">साखर नोंद · Sugar log</div></div>
+<div id="print"></div>
+<script>
+{
+const T = {
+en: {
+  app: 'Sugar log', signIn: 'Sign in', name: 'Your name', pin: 'PIN', pinHint: '4 to 6 digits', first: 'First time? Create your log', have: 'Already have a log? Sign in',
+  create: 'Create my log', code: 'Family code', codeHint: 'Ask the person who sent you this app.', privacy: 'Whoever set up this app can see everyone’s readings in the family’s Google Sheet.',
+  add: 'Add', readings: 'Readings', share: 'Share', settings: 'Settings', today: 'Today', yesterday: 'Yesterday', noneToday: 'No readings yet today', when: 'When', time: 'Time', now: 'Now', date: 'Date',
+  clear: 'Clear', erase: 'Erase last digit', more: 'Add food, insulin or medicines', less: 'Hide food, insulin and medicines', food: 'Food eaten', insulin: 'Insulin (units)', meds: 'Medicines taken', notes: 'Notes', optional: 'optional',
+  newMed: 'New medicine', newMedHint: 'For example, Metformin 500', addMed: 'Add', save: 'Save reading', saveChanges: 'Save changes', saving: 'Saving…', saved: 'Saved', undo: 'Undo', undone: 'Reading removed',
+  edit: 'Edit reading', cancel: 'Cancel', remove: 'Delete reading', removeSure: 'Tap again to delete', lowNote: 'This is below your low limit. Follow your doctor’s advice for low sugar.', highNote: 'This is very high. Follow your doctor’s advice, and get medical help if you feel unwell.',
+  days7: '7 days', days30: '30 days', days90: '90 days', all: 'All', custom: 'Dates', average: 'Average', lowest: 'Lowest', highest: 'Highest', none: 'No readings in this period', noneHint: 'Readings you add will show here.', addFirst: 'Add a reading', trend: 'Sugar over time (mg/dL)', lowLimit: 'Low', highLimit: 'High after meals', units: 'units',
+  from: 'From', to: 'To', shareTitle: 'Share or print', count: (n) => n === 1 ? '1 reading' : n + ' readings', xlsx: 'Excel file (.xlsx)', xlsxHint: 'Readings, a daily view and a summary', csv: 'CSV file', csvHint: 'Opens in any spreadsheet app', gsheet: 'Google Sheet', gsheetHint: 'A separate copy that you can open and edit', email: 'Email', emailHint: 'The readings, with Excel and CSV attached', print: 'Print', printHint: 'Print it or save it as a PDF',
+  preparing: 'Preparing…', ready: 'Your file is ready', download: 'Download', shareFile: 'Share', close: 'Close', emailTo: 'Send to this email address', googleTo: 'Email address of your Google account', send: 'Send email', makeSheet: 'Create Google Sheet', sent: 'Email sent to', sheetReady: 'Your Google Sheet is ready', openSheet: 'Open Google Sheet', openAs: 'It opens for', downloaded: 'File sent to your downloads',
+  language: 'Language', myMeds: 'My medicines', myMedsHint: 'Save them once, then tick them when you add a reading.', removeMed: 'Remove', limits: 'My target range (mg/dL)', limitsHint: 'These are common starting limits. Change them to the numbers from your doctor.', low: 'Low: below', before: 'Before meals, high: above', after: 'After meals, high: from', saveLimits: 'Save target range', changePin: 'Change PIN', oldPin: 'Current PIN', newPin: 'New PIN', signOut: 'Sign out', signedInAs: 'Signed in as', done: 'Saved', retry: 'Try again',
+  period: 'Period', readingsCount: 'Readings',
+  errors: {
+    network: 'Could not connect. Check your internet and try again.', server: 'Something went wrong. Try again.', busy: 'Someone else is saving right now. Try again.', bad_request: 'Something went wrong. Close the app and open it again.',
+    bad_code: 'That family code is not right.', bad_name: 'Enter your name, up to 40 letters.', bad_pin_format: 'The PIN needs 4 to 6 digits.', name_taken: 'Someone already uses this name. Add your surname.', bad_login: 'The name or PIN is not right.', bad_old_pin: 'The current PIN is not right.',
+    locked: (m) => 'Too many wrong PINs. Try again in ' + m + (m === 1 ? ' minute.' : ' minutes.'), signed_out: 'Please sign in again.', bad_sugar: 'Enter a whole number from 20 to 999 mg/dL.', bad_date: 'Check the date and time. They cannot be in the future.', bad_insulin: 'Enter insulin units from 0 to 300.',
+    bad_targets: 'Check the limits. Low must be at least 40 and below the other two, and none can be over 400.', nothing_to_export: 'No readings in this period.', bad_email: 'Enter one full email address.', bad_google_email: 'Google could not share with this address. Use the address of a Google account.', too_many_sends: 'The limit for today is reached. Try again tomorrow, or download the file.'
+  }
+},
+mr: {
+  app: 'साखर नोंद', signIn: 'साइन इन करा', name: 'तुमचे नाव', pin: 'पिन', pinHint: '4 ते 6 अंक', first: 'पहिल्यांदा आलात? तुमची नोंदवही तयार करा', have: 'आधीच नोंदवही आहे? साइन इन करा',
+  create: 'माझी नोंदवही तयार करा', code: 'कुटुंब कोड', codeHint: 'ज्यांनी हे ॲप पाठवले त्यांना विचारा.', privacy: 'हे ॲप ज्यांनी सुरू केले, त्यांना कुटुंबाच्या Google Sheet मध्ये सर्वांच्या नोंदी दिसतात.',
+  add: 'नोंद करा', readings: 'नोंदी', share: 'शेअर करा', settings: 'सेटिंग्ज', today: 'आज', yesterday: 'काल', noneToday: 'आज अजून नोंद नाही', when: 'कधी', time: 'वेळ', now: 'आत्ता', date: 'तारीख',
+  clear: 'पुसा', erase: 'शेवटचा अंक पुसा', more: 'जेवण, इन्सुलिन किंवा औषधे लिहा', less: 'जेवण, इन्सुलिन आणि औषधे लपवा', food: 'काय खाल्ले', insulin: 'इन्सुलिन (युनिट)', meds: 'घेतलेली औषधे', notes: 'टीप', optional: 'ऐच्छिक',
+  newMed: 'नवीन औषध', newMedHint: 'उदा. Metformin 500', addMed: 'जोडा', save: 'नोंद जतन करा', saveChanges: 'बदल जतन करा', saving: 'जतन होत आहे…', saved: 'जतन झाले', undo: 'रद्द करा', undone: 'नोंद काढली',
+  edit: 'नोंद बदला', cancel: 'मागे जा', remove: 'नोंद काढून टाका', removeSure: 'काढण्यासाठी पुन्हा दाबा', lowNote: 'साखर तुमच्या मर्यादेपेक्षा कमी आहे. कमी साखरेसाठी डॉक्टरांनी दिलेला सल्ला पाळा.', highNote: 'साखर खूप जास्त आहे. डॉक्टरांचा सल्ला पाळा आणि बरे वाटत नसेल तर वैद्यकीय मदत घ्या.',
+  days7: '7 दिवस', days30: '30 दिवस', days90: '90 दिवस', all: 'सर्व', custom: 'तारखा', average: 'सरासरी', lowest: 'सर्वात कमी', highest: 'सर्वात जास्त', none: 'या काळात नोंदी नाहीत', noneHint: 'तुम्ही केलेल्या नोंदी इथे दिसतील.', addFirst: 'नोंद करा', trend: 'साखरेतील बदल (mg/dL)', lowLimit: 'कमी', highLimit: 'जेवणानंतर जास्त', units: 'युनिट',
+  from: 'पासून', to: 'पर्यंत', shareTitle: 'शेअर किंवा प्रिंट करा', count: (n) => n + (n === 1 ? ' नोंद' : ' नोंदी'), xlsx: 'Excel फाइल (.xlsx)', xlsxHint: 'नोंदी, रोजचा तक्ता आणि सारांश', csv: 'CSV फाइल', csvHint: 'कोणत्याही स्प्रेडशीट ॲपमध्ये उघडते', gsheet: 'Google Sheet', gsheetHint: 'वेगळी प्रत, जी तुम्ही उघडू आणि बदलू शकता', email: 'ईमेल', emailHint: 'नोंदी, सोबत Excel आणि CSV फाइल', print: 'प्रिंट', printHint: 'प्रिंट काढा किंवा PDF म्हणून जतन करा',
+  preparing: 'तयार होत आहे…', ready: 'तुमची फाइल तयार आहे', download: 'डाउनलोड करा', shareFile: 'शेअर करा', close: 'बंद करा', emailTo: 'या ईमेल पत्त्यावर पाठवा', googleTo: 'तुमच्या Google खात्याचा ईमेल पत्ता', send: 'ईमेल पाठवा', makeSheet: 'Google Sheet तयार करा', sent: 'ईमेल पाठवला:', sheetReady: 'तुमची Google Sheet तयार आहे', openSheet: 'Google Sheet उघडा', openAs: 'या खात्यातून उघडेल:', downloaded: 'फाइल डाउनलोडमध्ये पाठवली',
+  language: 'भाषा', myMeds: 'माझी औषधे', myMedsHint: 'एकदाच लिहून ठेवा. नोंद करताना फक्त निवडा.', removeMed: 'काढा', limits: 'माझी योग्य मर्यादा (mg/dL)', limitsHint: 'या सर्वसाधारण मर्यादा आहेत. डॉक्टरांनी सांगितलेले आकडे इथे लिहा.', low: 'कमी: याखाली', before: 'जेवणापूर्वी जास्त: याच्या वर', after: 'जेवणानंतर जास्त: यापासून', saveLimits: 'मर्यादा जतन करा', changePin: 'पिन बदला', oldPin: 'सध्याचा पिन', newPin: 'नवीन पिन', signOut: 'साइन आउट करा', signedInAs: 'साइन इन केले आहे:', done: 'जतन झाले', retry: 'पुन्हा प्रयत्न करा',
+  period: 'कालावधी', readingsCount: 'एकूण नोंदी',
+  errors: {
+    network: 'संपर्क झाला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.', server: 'काहीतरी चुकले. पुन्हा प्रयत्न करा.', busy: 'आत्ता दुसरे कोणीतरी नोंद करत आहे. पुन्हा प्रयत्न करा.', bad_request: 'काहीतरी चुकले. ॲप बंद करून पुन्हा उघडा.',
+    bad_code: 'कुटुंब कोड बरोबर नाही.', bad_name: 'तुमचे नाव लिहा, जास्तीत जास्त 40 अक्षरे.', bad_pin_format: 'पिन 4 ते 6 अंकी हवा.', name_taken: 'हे नाव आधीच वापरले आहे. आडनाव जोडा.', bad_login: 'नाव किंवा पिन बरोबर नाही.', bad_old_pin: 'सध्याचा पिन बरोबर नाही.',
+    locked: (m) => 'पिन अनेकदा चुकला. ' + m + ' मिनिटांनी पुन्हा प्रयत्न करा.', signed_out: 'कृपया पुन्हा साइन इन करा.', bad_sugar: '20 ते 999 mg/dL मधील पूर्ण संख्या लिहा.', bad_date: 'तारीख आणि वेळ तपासा. पुढची वेळ चालणार नाही.', bad_insulin: 'इन्सुलिन 0 ते 300 युनिटमध्ये लिहा.',
+    bad_targets: 'मर्यादा तपासा. कमी मर्यादा किमान 40 आणि इतर दोन्हींपेक्षा कमी हवी. कोणतीही मर्यादा 400 च्या वर नको.', nothing_to_export: 'या काळात नोंदी नाहीत.', bad_email: 'एक पूर्ण ईमेल पत्ता लिहा.', bad_google_email: 'या पत्त्यावर Google ला शेअर करता आले नाही. Google खात्याचा पत्ता वापरा.', too_many_sends: 'आजची मर्यादा संपली. उद्या पुन्हा प्रयत्न करा किंवा फाइल डाउनलोड करा.'
+  }
+}};
+const ICONS = {
+  add: 'M12 5v14M5 12h14', readings: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7', share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  xlsx: 'M5 4h14v16H5zM5 9h14M5 14.500h14M11 9v11', csv: 'M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5', gsheet: 'M4 5h16v14H4zM4 10h16M10 10v9', email: 'M3 6h18v12H3zM3 7l9 7 9-7', print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z'
+};
+const store = {
+  get(k) { try { return localStorage.getItem('sugarlog.' + k); } catch (e) { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem('sugarlog.' + k) : localStorage.setItem('sugarlog.' + k, v); } catch (e) { /* private window */ } }
+};
+const names = () => { try { return JSON.parse(store.get('names')) || []; } catch (e) { return []; } };
+const app = document.getElementById('app');
+const S = { lang: store.get('lang') || (/^mr\b/.test(navigator.language || '') ? 'mr' : 'en'), token: store.get('token'), user: null, view: 'add', draft: null, range: '30', from: '', to: '', signup: false, code: '' };
+const t = (k) => T[S.lang][k];
+
+/* Text from people is only ever added as text, never as HTML. */
+function h(tag, attrs, ...kids) {
+  const svg = /^(svg|path|circle|line|polyline|text|g)$/.test(tag);
+  const e = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat(3).filter((x) => x !== null && x !== undefined && x !== false));
+  return e;
+}
+const icon = (k) => h('svg', { class: 'i', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: ICONS[k] }));
+const SHAPES = { low: 'M1 3h12L7 13z', normal: 'M7 1a6 6 0 1 0 .01 0z', high: 'M1 11h12L7 1z' };
+const mark = (s) => h('svg', { class: 'mark', viewBox: '0 0 14 14', 'aria-hidden': 'true' }, h('path', { d: SHAPES[s], fill: 'var(--' + s + ')' }));
+const L = () => S.user.labels[S.lang];
+const badge = (s) => h('span', { class: 'badge' }, mark(s), L().status[s]);
+
+/* ---------- dates: always the phone's own day and time ---------- */
+const two = (n) => String(n).padStart(2, '0');
+const iso = (d) => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+const clock = (d) => two(d.getHours()) + ':' + two(d.getMinutes());
+const asDate = (s) => { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+const locale = () => S.lang === 'mr' ? 'mr-IN-u-nu-latn' : 'en-IN';
+const showDate = (s, o) => new Intl.DateTimeFormat(locale(), o || { weekday: 'short', day: 'numeric', month: 'short' }).format(asDate(s));
+const dayName = (s) => s === iso(new Date()) ? t('today') : s === daysAgo(1) ? t('yesterday') : showDate(s);
+const showTime = (s) => { const p = s.split(':').map(Number); return (p[0] % 12 || 12) + ':' + two(p[1]) + (p[0] < 12 ? ' AM' : ' PM'); };
+const guessSlot = (d) => {
+  const m = d.getHours() * 60 + d.getMinutes();
+  for (const [until, slot] of [[240, 'other'], [540, 'fasting'], [720, 'afterBreakfast'], [810, 'beforeLunch'], [1020, 'afterLunch'], [1200, 'beforeDinner'], [1320, 'afterDinner']]) if (m < until) return slot;
+  return 'bedtime';
+};
+
+/* ---------- talking to Code.gs ---------- */
+function call(action, data) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler((r) => r && r.ok ? resolve(r.data) : reject({ code: r ? r.error : 'server', info: r && r.info }))
+      .withFailureHandler(() => reject({ code: 'network' }))
+      .api(Object.assign({ action, token: S.token }, data));
+  });
+}
+const message = (e) => { const m = T[S.lang].errors[e.code] || T[S.lang].errors.server; return typeof m === 'function' ? m(e.info) : m; };
+/** Runs a call behind a button: no double taps, and the reason shows if it fails. */
+async function run(button, busyText, box, work) {
+  if (button.disabled) return;
+  const label = button.textContent;
+  button.disabled = true; if (busyText) button.textContent = busyText;
+  if (box) box.textContent = '';
+  try { await work(); } catch (e) {
+    if (e.code === 'signed_out') return signedOut(message(e));
+    if (!e.code) console.error(e);
+    if (box) { box.textContent = message(e); box.scrollIntoView({ block: 'nearest' }); } else toast(message(e));
+  } finally { button.disabled = false; if (busyText) button.textContent = label; }
+}
+function setUser(u) {
+  S.user = u;
+  if (u.token) { S.token = u.token; store.set('token', u.token); }
+  S.lang = u.lang; store.set('lang', S.lang);
+  store.set('names', JSON.stringify([u.name].concat(names().filter((n) => n !== u.name)).slice(0, 6)));
+}
+function signedOut(note) { S.user = null; S.token = null; S.draft = null; store.set('token', null); S.signup = false; render(); if (note) toast(note); }
+
+let toastTimer;
+const clearToast = () => document.querySelectorAll('.toast').forEach((x) => x.remove());
+function toast(text, action, note) {
+  clearToast();
+  clearTimeout(toastTimer);
+  const box = h('div', { class: 'toast' + (S.user && S.view === 'add' ? ' up' : ''), role: 'status' }, h('span', null, text), action && h('button', { type: 'button', onclick: () => { box.remove(); action.run(); } }, action.label), note && h('p', null, note));
+  document.body.append(box);
+  toastTimer = setTimeout(() => box.remove(), note ? 14000 : 7000);
+}
+
+/* ---------- screens ---------- */
+const errorBox = () => h('p', { class: 'error', role: 'alert' });
+function langSwitch(change) {
+  return h('div', { class: 'lang', role: 'group', 'aria-label': 'Language / भाषा' }, [['en', 'English'], ['mr', 'मराठी']].map(([k, name]) =>
+    h('button', { type: 'button', lang: k, 'aria-pressed': String(S.lang === k), onclick: (e) => change(k, e.currentTarget) }, name)));
+}
+
+function signScreen() {
+  const err = errorBox();
+  const keep = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
+  const was = { name: keep('name'), pin: keep('pin'), code: keep('code') || S.code };
+  const name = h('input', { id: 'name', autocomplete: 'username', maxlength: 40, required: true, value: was.name || (S.signup ? '' : names()[0] || '') });
+  const pin = h('input', { id: 'pin', type: 'password', inputmode: 'numeric', autocomplete: S.signup ? 'new-password' : 'current-password', maxlength: 6, required: true, value: was.pin });
+  const code = h('input', { id: 'code', autocomplete: 'off', autocapitalize: 'characters', maxlength: 20, required: true, value: was.code });
+  const go = h('button', { class: 'primary' }, S.signup ? t('create') : t('signIn'));
+  const known = S.signup ? [] : names();
+  return h('div', { class: 'sign' },
+    langSwitch((k) => { S.lang = k; store.set('lang', k); render(); }),
+    h('svg', { class: 'drop', viewBox: '0 0 92 110', 'aria-hidden': 'true' },
+      h('path', { d: 'M46 4C62 28 82 48 82 70a36 36 0 0 1-72 0C10 48 30 28 46 4z', fill: '#e5484d' }),
+      h('path', { d: 'M46 4C62 28 82 48 82 70a36 36 0 0 1-36 36C62 92 66 60 46 4z', fill: '#b92f3a' }),
+      h('path', { d: 'M24 66c0 13 7 22 17 26', fill: 'none', stroke: '#ffb3ad', 'stroke-width': 5, 'stroke-linecap': 'round' })),
+    h('h1', null, t('app')),
+    h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); run(go, t('preparing'), err, async () => {
+      if (!name.value.trim()) throw { code: 'bad_name' };
+      if (!/^\d{4,6}$/.test(pin.value)) throw { code: 'bad_pin_format' };
+      setUser(await call(S.signup ? 'signup' : 'login', { name: name.value, pin: pin.value, code: code.value, lang: S.lang }));
+      S.view = 'add'; S.draft = null; render();
+    }); } },
+      known.length > 1 && h('div', { class: 'names' }, known.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => { name.value = n; pin.value = ''; pin.focus(); } }, n))),
+      h('label', null, t('name'), name),
+      h('label', null, t('pin') + ' ', h('small', null, t('pinHint')), pin),
+      S.signup && h('label', null, t('code'), code, h('small', null, t('codeHint'))),
+      S.signup && h('p', { class: 'muted' }, t('privacy')),
+      err, go,
+      h('button', { type: 'button', class: 'plain', onclick: () => { S.signup = !S.signup; render(); } }, S.signup ? t('have') : t('first'))));
+}
+
+const newDraft = () => ({ id: null, sugar: '', slot: null, date: null, time: null, food: '', insulin: '', meds: [], notes: '', open: false, pickTime: false });
+function newId() {
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  return Array.from(b, (x) => two(x.toString(16))).join('');
+}
+
+function addScreen() {
+  if (!S.draft) S.draft = newDraft();
+  const d = S.draft, editing = !!d.editing, u = S.user;
+  const now = new Date();
+  const today = u.entries.filter((e) => e.date === iso(now));
+  const number = h('b', { id: 'number', 'aria-live': 'polite' });
+  const show = () => { number.textContent = d.sugar || '0'; number.className = d.sugar ? '' : 'none'; };
+  const press = (k) => { clearToast(); d.sugar = k === 'C' ? '' : k === '<' ? d.sugar.slice(0, -1) : (d.sugar + k).replace(/^0+/, '').slice(0, 3); show(); };
+  show();
+  S.press = press;
+  const err = errorBox();
+  const saveButton = h('button', { type: 'button', class: 'primary', id: 'save' }, editing ? t('saveChanges') : t('save'));
+  saveButton.onclick = () => run(saveButton, t('saving'), err, () => saveDraft());
+  const slot = h('select', { id: 'slot', onchange: (e) => { d.slot = e.target.value; } }, u.slots.map((s) => h('option', { value: s }, L().slots[s])));
+  slot.value = d.slot || guessSlot(d.time ? new Date(2000, 0, 1, ...d.time.split(':').map(Number)) : now);
+  const timeButton = h('button', { type: 'button', id: 'timeButton', 'aria-expanded': String(d.pickTime), onclick: () => {
+    d.pickTime = !d.pickTime;
+    if (d.pickTime && !d.date) { const n = new Date(); d.date = iso(n); d.time = clock(n); } else if (!d.pickTime) { d.date = d.time = null; }
+    render();
+  } }, d.date ? t('now') + ' ↺' : t('now'));
+
+  return [
+    h('div', { class: 'top' },
+      editing ? h('h1', null, t('edit')) : h('div', { class: 'today' }, today.length ? [t('today'), today.map((e) => h('span', { class: 'r' }, mark(e.status), String(e.sugar)))] : t('noneToday')),
+      h('div', { class: 'big' }, number, h('span', null, 'mg/dL'))),
+    h('main', { class: 'add' },
+      h('div', { class: 'pair', style: editing ? 'grid-template-columns:minmax(0,1fr)' : null }, h('label', null, t('when'), slot), !editing && h('div', null, h('label', { for: 'timeButton' }, t('time')), timeButton)),
+      d.pickTime && h('div', { class: 'when' },
+        h('label', null, t('date'), h('input', { id: 'date', type: 'date', max: iso(now), value: d.date, onchange: (e) => { d.date = e.target.value; } })),
+        h('label', null, t('time'), h('input', { id: 'time', type: 'time', value: d.time, onchange: (e) => { d.time = e.target.value; if (!d.slot && d.time) slot.value = guessSlot(new Date(2000, 0, 1, ...d.time.split(':').map(Number))); } }))),
+      h('div', { class: 'keys' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => h('button', { type: 'button', onclick: () => press(k) }, k)),
+        h('button', { type: 'button', class: 'word', onclick: () => press('C') }, t('clear')),
+        h('button', { type: 'button', onclick: () => press('0') }, '0'),
+        h('button', { type: 'button', 'aria-label': t('erase'), onclick: () => press('<') }, '⌫')),
+      h('div', { class: 'extra' + (d.open ? ' open' : '') },
+        h('button', { type: 'button', class: 'plain', id: 'more', 'aria-expanded': String(d.open), onclick: () => { d.open = !d.open; render(); if (d.open) document.getElementById('food').scrollIntoView({ block: 'center' }); } }, d.open ? t('less') : t('more')),
+        d.open && [
+          h('label', null, t('food') + ' ', h('small', null, t('optional')), h('input', { id: 'food', maxlength: 300, value: d.food, oninput: (e) => { d.food = e.target.value; } })),
+          h('label', null, t('insulin') + ' ', h('small', null, t('optional')), h('input', { id: 'insulin', type: 'number', inputmode: 'decimal', min: 0, max: 300, step: 'any', value: d.insulin, oninput: (e) => { d.insulin = e.target.value; d.insulinBad = e.target.validity.badInput; } })),
+          h('div', null, h('label', { for: 'newMed' }, t('meds') + ' ', h('small', null, t('optional'))), medPicker(d)),
+          h('label', null, t('notes') + ' ', h('small', null, t('optional')), h('input', { id: 'notes', maxlength: 300, value: d.notes, oninput: (e) => { d.notes = e.target.value; } }))
+        ]),
+      h('div', { class: 'savebar' }, err, saveButton,
+        editing && h('div', { class: 'when', style: 'padding:0' },
+          h('button', { type: 'button', class: 'second', onclick: () => { S.draft = null; go('readings'); } }, t('cancel')),
+          removeButton(d.id, err))))
+  ];
+}
+
+function removeButton(id, err) {
+  let sure = false;
+  const b = h('button', { type: 'button', class: 'second danger', onclick: () => {
+    if (!sure) { sure = true; b.textContent = t('removeSure'); return; }
+    run(b, null, err, async () => { await removeEntry(id); S.draft = null; go('readings'); toast(t('undone')); });
+  } }, t('remove'));
+  return b;
+}
+
+function medPicker(d) {
+  const all = S.user.meds.concat(d.meds.filter((m) => S.user.meds.indexOf(m) < 0));
+  const err = errorBox();
+  const input = h('input', { id: 'newMed', maxlength: 60, placeholder: t('newMedHint'), 'aria-label': t('newMed') });
+  const add = h('button', { type: 'button', class: 'second', onclick: () => run(add, null, err, async () => {
+    const m = input.value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!m) return input.focus();
+    if (S.user.meds.indexOf(m) < 0) Object.assign(S.user, { meds: (await call('settings', { meds: S.user.meds.concat(m) })).meds });
+    if (d.meds.indexOf(m) < 0) d.meds.push(m);
+    render();
+  }) }, t('addMed'));
+  return h('div', { class: 'extra', style: 'padding:6px 0 0;gap:10px' },
+    all.length > 0 && h('div', { class: 'chips' }, all.map((m) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(d.meds.indexOf(m) >= 0), onclick: (e) => {
+      const at = d.meds.indexOf(m); if (at < 0) d.meds.push(m); else d.meds.splice(at, 1);
+      e.currentTarget.setAttribute('aria-pressed', String(at < 0));
+    } }, m))),
+    h('div', { class: 'inline' }, input, add), err);
+}
+
+const putEntry = (e) => { S.user.entries = S.user.entries.filter((x) => x.id !== e.id).concat(e).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : a.date + a.time > b.date + b.time ? 1 : 0)); };
+async function removeEntry(id) { await call('remove', { id }); S.user.entries = S.user.entries.filter((e) => e.id !== id); }
+
+async function saveDraft() {
+  const d = S.draft, now = new Date(), sugar = Number(d.sugar);
+  if (!(sugar >= 20)) throw { code: 'bad_sugar' };
+  if (d.insulinBad) throw { code: 'bad_insulin' };
+  const date = d.date === null ? iso(now) : d.date, time = d.time === null ? clock(now) : d.time;
+  if (!date || !time || date + time > iso(now) + clock(now)) throw { code: 'bad_date' };
+  d.id = d.id || newId(); // kept if saving fails, so trying again cannot save it twice
+  const entry = await call('save', { entry: { id: d.id, date, time, slot: document.getElementById('slot').value, sugar, food: d.food, insulin: d.insulin === '' ? null : Number(d.insulin), meds: d.meds, notes: d.notes } });
+  const editing = d.editing;
+  putEntry(entry); S.draft = null;
+  if (editing) go('readings'); else render();
+  toast(t('saved') + ': ' + entry.sugar + ' · ' + L().status[entry.status],
+    editing ? null : { label: t('undo'), run: async () => { try { await removeEntry(entry.id); render(); toast(t('undone')); } catch (e) { toast(message(e)); } } },
+    entry.status === 'low' ? t('lowNote') : entry.sugar >= 300 ? t('highNote') : null);
+}
+
+function bounds() {
+  if (S.range === 'custom') return [S.from, S.to];
+  return S.range === 'all' ? ['', ''] : [daysAgo(Number(S.range) - 1), iso(new Date())];
+}
+const inRange = () => { const [a, b] = bounds(); return S.user.entries.filter((e) => (!a || e.date >= a) && (!b || e.date <= b)); };
+function rangePicker(keys) {
+  const name = { 7: 'days7', 30: 'days30', 90: 'days90', all: 'all', custom: 'custom' };
+  return [
+    h('div', { class: 'seg', role: 'group', 'aria-label': t('period') }, keys.map((k) => h('button', { type: 'button', 'aria-pressed': String(S.range === k), onclick: () => {
+      if (k === 'custom' && !S.from) { S.from = daysAgo(29); S.to = iso(new Date()); }
+      S.range = k; render();
+    } }, t(name[k])))),
+    S.range === 'custom' && h('div', { class: 'when', style: 'padding:0' },
+      h('label', null, t('from'), h('input', { id: 'from', type: 'date', value: S.from, onchange: (e) => { S.from = e.target.value; render(); } })),
+      h('label', null, t('to'), h('input', { id: 'to', type: 'date', value: S.to, onchange: (e) => { S.to = e.target.value; render(); } })))
+  ];
+}
+function numbers(list) {
+  const v = list.map((e) => e.sugar);
+  return { average: Math.round(v.reduce((a, b) => a + b, 0) / v.length), lowest: Math.min(...v), highest: Math.max(...v) };
+}
+const statRow = (list) => { const n = numbers(list); return h('div', { class: 'stats' }, ['average', 'lowest', 'highest'].map((k) => h('div', null, h('b', null, String(n[k])), h('span', { class: 'muted' }, t(k))))); };
+const emptyCard = () => h('div', { class: 'empty' }, h('h2', null, t('none')), h('p', { class: 'muted' }, t('noneHint')), h('button', { type: 'button', class: 'primary', onclick: () => go('add') }, t('addFirst')));
+
+function readingsScreen() {
+  const list = inRange(), days = [...new Set(list.map((e) => e.date))].reverse();
+  return [
+    h('div', { class: 'top' }, h('h1', null, t('readings'))),
+    h('main', null, rangePicker(['7', '30', '90', 'all', 'custom']),
+      !list.length ? emptyCard() : [
+        statRow(list), list.length > 1 && chart(list),
+        days.map((day) => h('section', { class: 'day' }, h('h3', null, dayName(day)),
+          list.filter((e) => e.date === day).reverse().map((e) => h('button', { type: 'button', class: 'row', onclick: () => editEntry(e) },
+            h('b', null, String(e.sugar)),
+            h('span', null, L().slots[e.slot], ' · ', showTime(e.time), details(e) && h('small', null, details(e))),
+            badge(e.status))))) ])
+  ];
+}
+const details = (e) => [e.food, e.insulin === null ? '' : t('insulin').replace(/ \(.*/, '') + ' ' + e.insulin + ' ' + t('units'), e.meds.join(', '), e.notes].filter(Boolean).join(' · ');
+function editEntry(e) {
+  S.draft = { editing: true, id: e.id, sugar: String(e.sugar), slot: e.slot, date: e.date, time: e.time, food: e.food, insulin: e.insulin === null ? '' : String(e.insulin), meds: e.meds.slice(), notes: e.notes, open: !!details(e), pickTime: true };
+  go('add');
+}
+
+function chart(list) {
+  const svg = h('svg', { role: 'img', 'aria-label': t('trend') }), tip = h('div', { class: 'tip', hidden: true });
+  const at = (e) => asDate(e.date).getTime() + (Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3))) * 60000;
+  const target = S.user.targets, top = Math.max(target.after + 40, ...list.map((e) => e.sugar + 15)), low = Math.min(target.low - 20, ...list.map((e) => e.sugar - 10));
+  let points = [];
+  const draw = () => {
+    const W = svg.clientWidth, H = 210, l = 34, r = 12, b = 26, a = 10;
+    if (!W) return;
+    const t0 = at(list[0]), t1 = at(list[list.length - 1]);
+    const x = (v) => l + 8 + (t1 === t0 ? .5 : (v - t0) / (t1 - t0)) * (W - l - r - 16), y = (v) => a + (top - v) / (top - low) * (H - a - b);
+    points = list.map((e) => ({ e, x: x(at(e)), y: y(e.sugar) }));
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const step = top - low > 300 ? 100 : 50, ticks = [];
+    for (let v = Math.ceil(low / step) * step; v <= top; v += step) ticks.push(v);
+    const limit = (v) => h('line', { x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' });
+    const short = { day: 'numeric', month: 'short' };
+    svg.replaceChildren(...[
+      ticks.map((v) => [h('line', { x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: 'var(--line)' }), h('text', { x: l - 6, y: y(v) + 4, 'text-anchor': 'end' }, String(v))]),
+      h('polyline', { points: points.map((p) => p.x + ',' + p.y).join(' '), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-linejoin': 'round', opacity: .55 }),
+      limit(target.low), limit(target.after),
+      points.map((p) => h('path', { d: SHAPES[p.e.status], transform: 'translate(' + (p.x - 7) + ' ' + (p.y - 7) + ')', fill: 'var(--' + p.e.status + ')', stroke: 'var(--bg)', 'stroke-width': 2, 'paint-order': 'stroke' })),
+      h('text', { x: l, y: H - 6 }, showDate(list[0].date, short)),
+      list[0].date !== list[list.length - 1].date && h('text', { x: W - r, y: H - 6, 'text-anchor': 'end' }, showDate(list[list.length - 1].date, short))
+    ].flat(3).filter(Boolean));
+  };
+  svg.addEventListener('pointermove', near); svg.addEventListener('pointerdown', near); svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+  function near(ev) {
+    const box = svg.getBoundingClientRect(), px = ev.clientX - box.left, py = ev.clientY - box.top;
+    const p = points.reduce((m, q) => (Math.hypot(q.x - px, (q.y - py) / 2) < Math.hypot(m.x - px, (m.y - py) / 2) ? q : m));
+    tip.replaceChildren(h('b', null, p.e.sugar + ' mg/dL'), ' ' + L().status[p.e.status], h('br'), L().slots[p.e.slot], h('br'), dayName(p.e.date) + ', ' + showTime(p.e.time));
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth, p.x - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = (p.y > tip.offsetHeight + 14 ? p.y - tip.offsetHeight - 12 : p.y + 14) + 'px';
+  }
+  new ResizeObserver(draw).observe(svg);
+  return h('div', null, h('h3', null, t('trend')), h('p', { class: 'muted' }, '- - -  ' + t('lowLimit') + ' ' + target.low + ' · ' + t('highLimit') + ' ' + target.after), h('div', { class: 'chart' }, svg, tip));
+}
+
+/* ---------- share, export, print ---------- */
+function shareScreen() {
+  const list = inRange(), [from, to] = bounds();
+  const err = errorBox();
+  const item = (k, work) => { const b = h('button', { type: 'button', id: 'to-' + k, disabled: !list.length, onclick: () => run(b, null, err, work) }, icon(k), h('span', null, h('b', null, t(k)), h('small', null, t(k + 'Hint')))); return b; };
+  const file = (format) => async () => { toast(t('preparing')); try { fileDialog(await call('exportFile', { format, from, to })); } finally { clearToast(); } };
+  return [
+    h('div', { class: 'top' }, h('h1', null, t('shareTitle'))),
+    h('main', null, rangePicker(['7', '30', '90', 'all', 'custom']), h('h2', null, list.length ? t('count')(list.length) : t('none')), err,
+      h('div', { class: 'list' },
+        item('xlsx', file('xlsx')), item('gsheet', async () => sendDialog('gsheet', from, to)), item('csv', file('csv')),
+        item('email', async () => sendDialog('email', from, to)), item('print', async () => printReport(list, from, to))))
+  ];
+}
+function dialog(...kids) {
+  const d = h('dialog', { onclose: () => d.remove() }, h('div', null, kids, h('button', { type: 'button', class: 'second', onclick: () => d.close() }, t('close'))));
+  document.body.append(d); d.showModal(); return d;
+}
+function fileDialog(f) {
+  const bytes = Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0));
+  const file = new File([bytes], f.name, { type: f.mime }), url = URL.createObjectURL(file);
+  let canShare = false;
+  try { canShare = !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { /* not on this phone */ }
+  const err = errorBox();
+  const d = dialog(h('h2', null, t('ready')), h('p', { class: 'muted', style: 'overflow-wrap:anywhere' }, f.name), err,
+    canShare && h('button', { type: 'button', class: 'primary', onclick: () => navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') err.textContent = t('errors').server; }) }, t('shareFile')),
+    h('a', { class: canShare ? 'second' : 'primary', id: 'download', href: url, download: f.name, style: canShare ? 'display:grid;place-items:center;text-decoration:none;color:inherit' : null, onclick: () => setTimeout(() => toast(t('downloaded')), 300) }, t('download')));
+  d.addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(url), 60000));
+}
+function sendDialog(kind, from, to) {
+  const err = errorBox(), sheet = kind === 'gsheet';
+  const input = h('input', { id: 'email', type: 'email', inputmode: 'email', autocomplete: 'email', value: S.user.email || '' });
+  const button = h('button', { class: 'primary' }, sheet ? t('makeSheet') : t('send'));
+  const d = dialog(h('h2', null, t(kind)), h('form', { novalidate: true, style: 'display:grid;gap:14px', onsubmit: (e) => { e.preventDefault(); run(button, t('preparing'), err, async () => {
+    const r = await call(sheet ? 'exportGoogleSheet' : 'emailReport', { from, to, email: input.value });
+    S.user.email = r.email; d.close();
+    if (!sheet) return toast(t('sent') + ' ' + r.email);
+    dialog(h('h2', null, t('sheetReady')), h('p', { class: 'muted', style: 'overflow-wrap:anywhere' }, t('openAs') + ' ' + r.email),
+      /^https:\/\/docs\.google\.com\//.test(r.url) && h('a', { class: 'primary', href: r.url, target: '_blank', rel: 'noopener' }, t('openSheet')));
+  }); } }, h('label', null, sheet ? t('googleTo') : t('emailTo'), input), err, button));
+}
+function printReport(list, from, to) {
+  const l = L(), n = numbers(list), slots = S.user.slots, full = { day: 'numeric', month: 'short', year: 'numeric' };
+  const table = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map((x) => h('th', null, x)))), h('tbody', null, rows.map((r) => h('tr', null, r.map((x) => h('td', null, String(x)))))));
+  const days = [...new Set(list.map((e) => e.date))];
+  document.getElementById('print').replaceChildren(
+    h('h1', null, l.title + ': ' + S.user.name),
+    h('p', null, showDate(from || list[0].date, full) + ' – ' + showDate(to || list[list.length - 1].date, full) + ' · ' + t('count')(list.length) + ' · ' + l.average + ' ' + n.average + ' · ' + l.lowest + ' ' + n.lowest + ' · ' + l.highest + ' ' + n.highest + ' mg/dL'),
+    h('h2', null, l.daily + ' (mg/dL)'),
+    table([l.columns[0]].concat(slots.map((s) => l.slots[s]), l.average), days.map((d) => { const x = list.filter((e) => e.date === d); return [showDate(d, full)].concat(slots.map((s) => x.filter((e) => e.slot === s).map((e) => e.sugar).join(' · ')), numbers(x).average); })),
+    h('h2', null, l.readings),
+    table(l.columns, list.map((e) => [showDate(e.date, full), showTime(e.time), l.slots[e.slot], e.sugar, l.status[e.status], e.food, e.insulin === null ? '' : e.insulin, e.meds.join(', '), e.notes])));
+  window.print();
+}
+
+/* ---------- settings ---------- */
+function settingsScreen() {
+  const u = S.user, medErr = errorBox(), limErr = errorBox(), pinErr = errorBox(), langErr = errorBox();
+  const med = h('input', { id: 'med', maxlength: 60, placeholder: t('newMedHint'), 'aria-label': t('newMed') });
+  const saveMeds = (b, meds) => run(b, null, medErr, async () => { setUser(await call('settings', { meds })); render(); });
+  const addMed = h('button', { type: 'button', class: 'second', onclick: () => { if (med.value.trim()) saveMeds(addMed, u.meds.concat(med.value)); else med.focus(); } }, t('addMed'));
+  const limit = (k) => h('label', null, t(k), h('input', { id: 'limit-' + k, type: 'number', inputmode: 'numeric', value: u.targets[k] }));
+  const value = (id) => document.getElementById(id).value;
+  const pinBox = (k) => h('label', null, t(k) + ' ', h('small', null, t('pinHint')), h('input', { id: k, type: 'password', inputmode: 'numeric', maxlength: 6, autocomplete: k === 'newPin' ? 'new-password' : 'current-password' }));
+  const saveLimits = h('button', { type: 'button', class: 'second', onclick: () => run(saveLimits, t('saving'), limErr, async () => { setUser(await call('settings', { targets: { low: value('limit-low'), before: value('limit-before'), after: value('limit-after') } })); render(); toast(t('done')); }) }, t('saveLimits'));
+  const savePin = h('button', { type: 'button', class: 'second', onclick: () => run(savePin, t('saving'), pinErr, async () => { await call('changePin', { oldPin: value('oldPin'), newPin: value('newPin') }); render(); toast(t('done')); }) }, t('changePin'));
+  const out = h('button', { type: 'button', class: 'second danger', id: 'signOut', onclick: () => { call('logout').catch(() => {}); signedOut(); } }, t('signOut'));
+  return [
+    h('div', { class: 'top' }, h('h1', null, t('settings'))),
+    h('main', null,
+      h('section', { class: 'block' }, h('h2', null, t('language')), langSwitch((k, b) => run(b, null, langErr, async () => { if (k !== S.lang) { clearToast(); setUser(await call('settings', { lang: k })); render(); } })), langErr),
+      h('section', { class: 'block' }, h('h2', null, t('myMeds')), h('p', { class: 'muted' }, t('myMedsHint')),
+        u.meds.map((m) => h('div', { class: 'inline', style: 'align-items:center' }, h('span', { style: 'overflow-wrap:anywhere' }, m), h('button', { type: 'button', class: 'second', 'aria-label': t('removeMed') + ' ' + m, onclick: (e) => saveMeds(e.currentTarget, u.meds.filter((x) => x !== m)) }, t('removeMed')))),
+        h('div', { class: 'inline' }, med, addMed), medErr),
+      h('section', { class: 'block' }, h('h2', null, t('limits')), h('p', { class: 'muted' }, t('limitsHint')), h('div', { class: 'three' }, limit('low'), limit('before'), limit('after')), limErr, saveLimits),
+      h('section', { class: 'block' }, h('h2', null, t('changePin')), pinBox('oldPin'), pinBox('newPin'), pinErr, savePin),
+      h('section', { class: 'block' }, h('p', null, t('signedInAs') + ' ', h('b', null, u.name)), h('p', { class: 'muted' }, t('privacy')), out))
+  ];
+}
+
+/* ---------- drawing ---------- */
+function go(view) { clearToast(); if (view !== 'add' && S.draft && S.draft.editing) S.draft = null; S.view = view; render(); }
+function render() {
+  const old = app.querySelector('main'), top = old && app.dataset.view === S.view ? old.scrollTop : 0;
+  document.documentElement.lang = S.lang; document.title = t('app');
+  S.press = null;
+  if (!S.user) { app.replaceChildren(signScreen()); app.dataset.view = ''; return; }
+  const screen = { add: addScreen, readings: readingsScreen, share: shareScreen, settings: settingsScreen }[S.view]();
+  app.replaceChildren(...screen, h('nav', null, ['add', 'readings', 'share', 'settings'].map((v) =>
+    h('button', { type: 'button', id: 'nav-' + v, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v === 'add' && S.draft && S.draft.editing) S.draft = null; go(v); } }, icon(v), t(v)))));
+  app.dataset.view = S.view;
+  app.querySelector('main').scrollTop = top;
+}
+document.addEventListener('keydown', (e) => {
+  if (!S.press || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (/^\d$/.test(e.key)) S.press(e.key); else if (e.key === 'Backspace') S.press('<'); else if (e.key === 'Enter') document.getElementById('save').click();
+});
+
+async function boot() {
+  if (!S.token) return render();
+  try { setUser(await call('session')); render(); } catch (e) {
+    if (e.code === 'signed_out') return signedOut();
+    app.replaceChildren(h('div', { class: 'loading' }, message(e), h('button', { type: 'button', class: 'primary', onclick: () => { app.replaceChildren(h('div', { class: 'loading' }, t('preparing'))); boot(); } }, t('retry'))));
+  }
+}
+google.script.url.getLocation((l) => {
+  S.code = String((l.parameter || {}).code || '').slice(0, 20);
+  if (S.code && !S.token && !names().length) S.signup = true;
+  if (!S.user && !S.token) render();
+});
+boot();
+}
+</script>
+</body>
+</html>
