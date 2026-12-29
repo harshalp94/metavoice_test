@@ -172,6 +172,51 @@ test('CSV, email and Google Sheet copies', () => {
   assert.equal(act('emailReport', { email: 'a@example.com' }).error, 'too_many_sends');
 });
 
+test('a long log still fits in an email, newest readings first to be kept', () => {
+  const { w, act } = start('mr', 'आशा');
+  for (let i = 0; i < 400; i++) assert.equal(act('save', { entry: entry({ date: new Date(Date.parse(day) - (400 - i) * 86400000).toISOString().slice(0, 10), sugar: 100 + i, food: 'पोळी भाजी वरण भात '.repeat(i % 3 * 8) }) }).ok, true);
+  const r = act('emailReport', { email: 'a@example.com' });
+  assert.equal(r.ok, true, w.lastError);
+  assert.match(w.mails[0].htmlBody, />499</); assert.doesNotMatch(w.mails[0].htmlBody, />100</); assert.match(w.mails[0].htmlBody, /बाकीच्या/);
+  assert.match(w.mails[0].attachments[1].data.toString('utf8'), /,100,/, 'the files hold every reading');
+});
+
+test('a new PIN in the People tab works in Marathi digits, and a wrong one changes nothing', () => {
+  const { w, act } = start(), cell = w.main.getSheetByName('People').getRange(2, 4), login = (pin) => w.api({ action: 'login', name: 'Asha', pin }).ok;
+  for (const typed of ['123', 'abcd']) {
+    cell.setValue(typed);
+    assert.equal(act('session').ok, true, 'still signed in after ' + typed); assert.equal(login('1234'), true); assert.equal(act('session').ok, true);
+  }
+  cell.setValue('५६ ७८'); assert.equal(act('session').error, 'signed_out');
+  assert.equal(login('1234'), false); assert.equal(login('5678'), true); assert.equal(login('५६७८'), true);
+});
+
+test('strangers cannot use the app to flood the owner’s account', () => {
+  const { w } = start(); let joined = 0, sent = 0;
+  for (let i = 0; i < 40; i++) {
+    const r = w.api({ action: 'signup', name: 'Person ' + i, pin: '1234', code: w.code() }); if (!r.ok) { assert.equal(r.error, 'too_many_people'); continue; }
+    joined++; w.api({ action: 'save', token: r.data.token, entry: entry({}) });
+    for (let k = 0; k < 11; k++) if (w.api({ action: 'emailReport', token: r.data.token, email: 'a@example.com' }).ok) sent++;
+  }
+  assert.ok(joined <= 20, joined + ' joined'); assert.ok(sent <= 50, sent + ' emails');
+});
+
+test('a Google Sheet that could not be shared stays blank and is never used again', () => {
+  const { w, act } = start(); act('save', { entry: entry({}) });
+  w.failEditor = true; assert.equal(act('exportGoogleSheet', { email: 'wrong@example.com' }).error, 'bad_google_email');
+  assert.doesNotMatch(w.books[1].name, /Asha/); assert.equal(w.books[1].sheets[0].getLastRow(), 0);
+  w.failEditor = false; assert.equal(act('exportGoogleSheet', { email: 'a@example.com' }).ok, true);
+  assert.equal(w.books.length, 3); assert.equal(w.books[1].sheets[0].getLastRow(), 0);
+  assert.match(w.books[2].name, /Asha/); assert.deepEqual(w.books[2].editors, ['a@example.com']);
+});
+
+test('ids stay text, exports wait for their turn, and opening the app does not', () => {
+  const { w, act } = start(); act('save', { entry: entry({}) });
+  assert.equal(w.main.getSheetByName('People').formats['2,5'], '@');
+  w.holdLock = true; assert.equal(act('exportFile', { format: 'csv' }).error, 'busy'); w.doGet(); w.holdLock = false;
+  assert.equal(act('exportFile', { format: 'csv' }).ok, true);
+});
+
 test('a log longer than the sheet grows it', () => {
   const { act, tab } = start(); tab().maxRows = 4;
   for (let i = 0; i < 6; i++) assert.equal(act('save', { entry: entry({ time: '0' + i + ':00' }) }).ok, true);

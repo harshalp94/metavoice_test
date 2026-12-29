@@ -2,7 +2,33 @@
 // Code.gs runs in Node. They copy the traits that can break the app: text that
 // starts with "=" turns into a formula, a leading apostrophe is dropped, dates
 // and times are parsed, and bytes must lie from -128 to 127.
-const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
+//
+// makeWorld({ memory }) lets several threads use one Google Sheet at once, as
+// phones do. Like Google, each request sees the Sheet as it was when it opened
+// it, and others see its changes only after flush() or once it ends.
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), v8 = require('v8');
+
+const HALF = 8 * 1024 * 1024;
+const newMemory = () => new SharedArrayBuffer(16 + 2 * HALF);
+/** Words: 0 the script lock, 1 a guard for one read or write, 2 and 3 the sizes of the book and the properties. */
+function sharedStore(memory) {
+  const words = new Int32Array(memory, 0, 4), bytes = Buffer.from(memory, 16);
+  const take = (word, ms) => {
+    const end = Date.now() + ms;
+    while (Atomics.compareExchange(words, word, 0, 1) !== 0) {
+      const left = end - Date.now();
+      if (left <= 0 || Atomics.wait(words, word, 1, left) === 'timed-out') return false;
+    }
+    return true;
+  };
+  const give = (word) => { Atomics.store(words, word, 0); Atomics.notify(words, word); };
+  const guarded = (f) => { if (!take(1, 10000)) throw new Error('store stuck'); try { return f(); } finally { give(1); } };
+  return {
+    lock: (ms) => take(0, ms), unlock: () => give(0),
+    read: (half) => guarded(() => { const n = words[2 + half]; return n ? v8.deserialize(Buffer.from(bytes.subarray(half * HALF, half * HALF + n))) : null; }),
+    write: (half, b) => guarded(() => { if (b.length > HALF) throw new Error('store full'); b.copy(bytes, half * HALF); words[2 + half] = b.length; })
+  };
+}
 
 const signed = (buf) => Array.from(buf, (b) => (b > 127 ? b - 256 : b));
 const toBuffer = (x) => {
@@ -12,8 +38,10 @@ const toBuffer = (x) => {
 };
 const col = (n) => String.fromCharCode(64 + n);
 
-function makeWorld() {
-  const world = { books: [], mails: [], failEditor: false, now: null, url: 'https://script.google.com/macros/s/TEST/exec', reads: 0 };
+function makeWorld({ memory } = {}) {
+  const store = memory ? sharedStore(memory) : null;
+  let opened = false;
+  const world = { books: [], mails: [], failEditor: false, now: null, url: 'https://script.google.com/macros/s/TEST/exec', holdLock: false };
   let nextId = 100;
 
   class Range {
@@ -22,7 +50,7 @@ function makeWorld() {
       Object.assign(this, { sheet, r, c, nr, nc });
     }
     each(f) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) f(this.r + i, this.c + j, i, j); return this; }
-    grid(f) { const g = Array.from({ length: this.nr }, () => []); this.each((r, c, i) => g[i].push(f(r, c))); world.reads++; return g; }
+    grid(f) { const g = Array.from({ length: this.nr }, () => []); this.each((r, c, i) => g[i].push(f(r, c))); return g; }
     size(g) { if (g.length !== this.nr || g.some((x) => x.length !== this.nc)) throw new Error('grid does not fit the range'); }
     setNumberFormat(f) { return this.each((r, c) => { this.sheet.formats[r + ',' + c] = f; }); }
     setNumberFormats(g) { this.size(g); return this.each((r, c, i, j) => { this.sheet.formats[r + ',' + c] = g[i][j]; }); }
@@ -88,8 +116,9 @@ function makeWorld() {
   for (const m of ['setColumnWidth', 'setFrozenRows', 'hideColumns']) Sheet.prototype[m] = function () { return this; };
 
   class Book {
-    constructor(name) { Object.assign(this, { name, id: 'book' + nextId++, sheets: [new Sheet('Sheet1')], editors: [] }); world.books.push(this); }
+    constructor(name) { Object.assign(this, { name, id: 'book' + (world.books.length + 1), sheets: [new Sheet('Sheet1')], editors: [] }); world.books.push(this); }
     getId() { return this.id; }
+    rename(n) { this.name = n; return this; }
     getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
     getSheets() { return this.sheets.slice(); }
     getSheetByName(n) { return this.sheets.find((s) => s.name.toLowerCase() === n.toLowerCase()) || null; }
@@ -98,23 +127,47 @@ function makeWorld() {
     addEditor(e) { if (world.failEditor) throw new Error('Invalid email'); this.editors.push(e); return this; }
   }
   const main = new Book('Family');
-  const props = {};
+  let props = {};
+  const open = () => {
+    if (store && !opened) {
+      const saved = store.read(0);
+      if (saved) { nextId = saved.nextId; main.sheets = saved.sheets.map((x) => Object.assign(new Sheet(x.name), x)); nextId = saved.nextId; }
+      opened = true;
+      known = state();
+    }
+    return main;
+  };
+  // Only changes that are still waiting are saved, so a request that has none
+  // left cannot put its old copy back over what others saved since.
+  let known = null;
+  const state = () => v8.serialize({ nextId, sheets: main.sheets.map((x) => ({ ...x, rules: [] })) });
+  const publish = () => {
+    if (!store || !opened) return;
+    const now = state();
+    if (!now.equals(known)) { store.write(0, now); known = now; }
+  };
+  const allProps = () => { if (store) props = store.read(1) || {}; return props; };
   let locked = false;
+  const lock = (ms) => {
+    if (world.holdLock) return false;
+    if (store) return (locked = store.lock(ms));
+    return locked ? false : (locked = true);
+  };
   const rule = () => { const o = {}; for (const m of ['whenTextEqualTo', 'setBackground', 'setRanges', 'build']) o[m] = () => o; return o; };
 
   const context = vm.createContext({
     console: { error: (m) => { world.lastError = m; } },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => main, openById: (id) => world.books.find((b) => b.id === id),
-      create: (n) => new Book(n), flush() {}, newConditionalFormatRule: rule
+      getActiveSpreadsheet: open, openById: (id) => (open().id === id ? main : world.books.find((b) => b.id === id)),
+      create: (n) => new Book(n), flush: publish, newConditionalFormatRule: rule
     },
     PropertiesService: { getScriptProperties: () => ({
-      getProperty: (k) => (k in props ? props[k] : null),
-      setProperty: (k, v) => { if (Buffer.byteLength(v) > 9216) throw new Error('property too large'); props[k] = String(v); }
+      getProperty: (k) => (k in allProps() ? props[k] : null),
+      setProperty: (k, v) => { if (Buffer.byteLength(v) > 9216) throw new Error('property too large'); allProps()[k] = String(v); if (store) store.write(1, v8.serialize(props)); }
     }) },
     LockService: { getScriptLock: () => ({
-      tryLock() { if (locked) return false; locked = true; return true; },
-      waitLock() { if (locked) throw new Error('lock'); locked = true; }, releaseLock() { locked = false; }
+      tryLock: lock, waitLock(ms) { if (!lock(ms)) throw new Error('lock'); },
+      releaseLock() { if (locked && store) store.unlock(); locked = false; }
     }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' },
@@ -125,17 +178,19 @@ function makeWorld() {
       formatDate: (d) => d.toISOString().slice(0, 10),
       newBlob: (b, mime, name) => ({ data: toBuffer(b), mime, name })
     },
-    MailApp: { getRemainingDailyQuota: () => 100, sendEmail: (m) => world.mails.push(m) },
+    MailApp: { getRemainingDailyQuota: () => 100, sendEmail: (m) => { if (Buffer.byteLength(m.htmlBody) > 200 * 1024) throw new Error('Limit Exceeded: Email Body Size.'); world.mails.push(m); } },
     ScriptApp: { getService: () => ({ getUrl: () => world.url }) },
     HtmlService: { createHtmlOutputFromFile: () => { const o = { setTitle: () => o, addMetaTag: () => o }; return o; } }
   });
   world.context = vm.runInContext('({Date})', context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), context);
-  world.main = main; world.props = props;
-  world.doGet = () => vm.runInContext('doGet()', context);
-  world.api = (request) => { context.__r = JSON.stringify(request); return JSON.parse(JSON.stringify(vm.runInContext('api(JSON.parse(__r))', context))); };
+  world.main = main; world.open = () => { opened = false; return open(); };
+  // Whatever a request leaves unflushed, Google saves when the request ends.
+  const execute = (code) => { opened = !store; try { return vm.runInContext(code, context); } finally { publish(); } };
+  world.doGet = () => execute('doGet()');
+  world.api = (request) => { context.__r = JSON.stringify(request); return JSON.parse(JSON.stringify(execute('api(JSON.parse(__r))'))); };
   world.code = () => main.getSheetByName('Setup').getRange(3, 2).getDisplayValue();
   world.shiftClock = (ms) => vm.runInContext('Date.now = (function (f) { return function () { return f() + ' + ms + '; }; })(Date.now)', context);
   return world;
 }
-module.exports = { makeWorld };
+module.exports = { makeWorld, newMemory };

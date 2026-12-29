@@ -1,0 +1,12 @@
+{
+  "name": "sugar-log",
+  "private": true,
+  "description": "Tests and a local preview for the sugar log app. The app itself needs only Code.gs and Index.html.",
+  "scripts": {
+    "test": "node --test",
+    "preview": "node dev/preview.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

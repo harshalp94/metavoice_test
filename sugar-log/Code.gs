@@ -26,7 +26,8 @@ const LABELS = {
     readings: 'Readings', daily: 'Daily view', summary: 'Summary', title: 'Sugar log',
     person: 'Name', period: 'Period', count: 'Number of readings', average: 'Average', lowest: 'Lowest', highest: 'Highest',
     targets: 'Target range (mg/dL)', lowBelow: 'Low: below', highBefore: 'Before meals, high: above', highAfter: 'After meals, high: from',
-    attached: 'The same readings are attached as Excel and CSV files.'
+    attached: 'The same readings are attached as Excel and CSV files.',
+    newestOnly: 'This email shows the newest readings. The attached files hold the rest too.'
   },
   mr: {
     slots: {
@@ -39,32 +40,35 @@ const LABELS = {
     readings: 'नोंदी', daily: 'रोजचा तक्ता', summary: 'सारांश', title: 'साखर नोंद',
     person: 'नाव', period: 'कालावधी', count: 'एकूण नोंदी', average: 'सरासरी', lowest: 'सर्वात कमी', highest: 'सर्वात जास्त',
     targets: 'योग्य मर्यादा (mg/dL)', lowBelow: 'कमी: याखाली', highBefore: 'जेवणापूर्वी जास्त: याच्या वर', highAfter: 'जेवणानंतर जास्त: यापासून',
-    attached: 'याच नोंदी Excel आणि CSV फाइलमध्ये सोबत जोडल्या आहेत.'
+    attached: 'याच नोंदी Excel आणि CSV फाइलमध्ये सोबत जोडल्या आहेत.',
+    newestOnly: 'या ईमेलमध्ये फक्त नवीन नोंदी दिसतात. बाकीच्या नोंदीही सोबतच्या फाइलमध्ये आहेत.'
   }
 };
 
 const FILL = { low: '#D6E6FF', normal: '#D9F2DC', high: '#FFDAD6', head: '#EADDF0' };
 const COLS = 10; // the nine columns above and a hidden id
 const SESSION_DAYS = 180;
-const SENDS_PER_DAY = 10;
+const SENDS_PER_DAY = 10; // emails and Google Sheet copies, for one person
+const FAMILY_SENDS_PER_DAY = 50;
+const NEW_PEOPLE_PER_DAY = 20;
+const EMAIL_ROWS = 100;
+const EMAIL_BYTES = 120000; // Google refuses an email over 200 KB
 
 const ACTIONS = {
   signup: signup_, login: login_, logout: logout_, session: session_,
   save: save_, remove: remove_, settings: settings_, changePin: changePin_,
   exportFile: exportFile_, exportGoogleSheet: exportGoogleSheet_, emailReport: emailReport_
 };
-// These only read the log and can take seconds, so they do not hold up others.
+// These can take seconds, so they take the lock only while they read or count.
 const WITHOUT_LOCK = ['exportFile', 'exportGoogleSheet', 'emailReport'];
 
 /* ---------- entry points ---------- */
 
 function doGet() {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    rememberLink_(ensureSetup_());
-  } finally {
-    lock.releaseLock();
+  if (!props_().getProperty('ready')) {
+    locked_(function () {
+      if (rememberLink_(ensureSetup_())) props_().setProperty('ready', 'yes');
+    });
   }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Sugar log · साखर नोंद')
@@ -74,21 +78,26 @@ function doGet() {
 }
 
 function api(request) {
-  let lock = null;
   try {
     const action = String((request || {}).action);
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) fail_('bad_request');
-    if (WITHOUT_LOCK.indexOf(action) < 0) {
-      lock = LockService.getScriptLock();
-      if (!lock.tryLock(20000)) { lock = null; fail_('busy'); }
-    }
-    return { ok: true, data: ACTIONS[action](request) };
+    const run = function () { return ACTIONS[action](request); };
+    return { ok: true, data: WITHOUT_LOCK.indexOf(action) < 0 ? locked_(run) : run() };
   } catch (e) {
     if (e && e.appCode) return { ok: false, error: e.appCode, info: e.info };
     console.error(e && e.stack || e);
     return { ok: false, error: 'server' };
+  }
+}
+
+/** One at a time. What was written is saved before the next one starts. */
+function locked_(work) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) fail_('busy');
+  try {
+    return work();
   } finally {
-    if (lock) { SpreadsheetApp.flush(); lock.releaseLock(); }
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }
 
@@ -121,7 +130,7 @@ function ensureSetup_() {
     ['Send this link to your family · ही लिंक कुटुंबाला पाठवा', ''],
     ['', ''],
     ['Anyone with the family code can create a log. Change the code above to stop new people from joining.', ''],
-    ['To reset a PIN, type a new one next to the name in the People tab. To remove someone, delete their row there.', ''],
+    ['To reset a PIN or unlock a name, type a new PIN of 4 to 6 digits next to the name in the People tab. To remove someone, delete their row there.', ''],
     ['You can read and correct readings in each person’s tab. Everyone who can open this Google Sheet can see them.', '']
   ]);
   setup.getRange(5, 2).setFormula('=IF(B4="","",B4&"?code="&B3)');
@@ -131,12 +140,12 @@ function ensureSetup_() {
   setup.setColumnWidth(2, 620);
 
   const people = book.getSheetByName('People') || book.insertSheet('People', 1);
-  people.getRange(1, 1, 1, 5).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'New PIN · नवीन पिन', 'id']])
+  people.getRange(1, 1, 1, 5).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'New PIN, 4–6 digits · नवीन पिन, 4–6 अंक', 'id']])
     .setFontWeight('bold').setBackground(FILL.head);
-  [1, 2, 4].forEach(function (c) { people.getRange(2, c, people.getMaxRows() - 1, 1).setNumberFormat('@'); });
+  [1, 2, 4, 5].forEach(function (c) { people.getRange(2, c, people.getMaxRows() - 1, 1).setNumberFormat('@'); });
   people.setFrozenRows(1);
   people.setColumnWidth(1, 200);
-  people.setColumnWidth(4, 180);
+  people.setColumnWidth(4, 300);
   people.hideColumns(5);
 
   p.setProperty('secret', Utilities.getUuid() + Utilities.getUuid());
@@ -146,9 +155,19 @@ function ensureSetup_() {
 
 function rememberLink_(book) {
   const cell = book.getSheetByName('Setup') && book.getSheetByName('Setup').getRange(4, 2);
-  if (!cell || cell.getValue()) return;
+  if (!cell || cell.getValue()) return true;
   const url = ScriptApp.getService().getUrl();
-  if (/\/exec$/.test(url || '')) cell.setValue(url);
+  if (!/\/exec$/.test(url || '')) return false; // a test link, which the family cannot open
+  cell.setValue(url);
+  return true;
+}
+
+/** Counts up to a limit for today, for everyone together. */
+function countToday_(what, limit, code) {
+  const day = new Date().toISOString().slice(0, 10), old = (props_().getProperty(what) || '').split('|');
+  const n = old[0] === day ? Number(old[1]) : 0;
+  if (n >= limit) fail_(code);
+  props_().setProperty(what, day + '|' + (n + 1));
 }
 
 function newCode_() {
@@ -171,7 +190,12 @@ function cleanName_(name) {
 
 function userId_(name) { return hmac_('name:' + cleanName_(name).toLowerCase()).slice(0, 24); }
 function pinHash_(user, pin) { return hmac_('pin:' + user.salt + ':' + pin); }
-function checkPin_(pin) { if (!/^\d{4,6}$/.test(String(pin))) fail_('bad_pin_format'); return String(pin); }
+/** Marathi digits count as digits, and spaces do not count. Gives '' if it is no PIN. */
+function pin_(text) {
+  const p = String(text).replace(/\s/g, '').replace(/[०-९]/g, function (d) { return d.charCodeAt(0) - 0x966; });
+  return /^[0-9]{4,6}$/.test(p) ? p : '';
+}
+function checkPin_(text) { return pin_(text) || fail_('bad_pin_format'); }
 function loadUser_(id) { const raw = props_().getProperty('user:' + id); return raw ? JSON.parse(raw) : null; }
 function saveUser_(user) { props_().setProperty('user:' + user.id, JSON.stringify(user)); }
 
@@ -181,7 +205,7 @@ function peopleRow_(book, id) {
   if (!sheet || sheet.getLastRow() < 2) return null;
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getDisplayValues();
   for (let i = 0; i < rows.length; i++) {
-    if (rows[i][4] === id) return { sheet: sheet, row: i + 2, newPin: rows[i][3].trim() };
+    if (rows[i][4] === id) return { sheet: sheet, row: i + 2, newPin: pin_(rows[i][3]) };
   }
   return null;
 }
@@ -196,6 +220,7 @@ function signup_(r) {
   const pin = checkPin_(r.pin);
   const id = userId_(name);
   if (loadUser_(id) && peopleRow_(book, id)) fail_('name_taken');
+  countToday_('joined', NEW_PEOPLE_PER_DAY, 'too_many_people');
 
   const user = {
     id: id, name: name, lang: r.lang === 'mr' ? 'mr' : 'en', salt: Utilities.getUuid(),
@@ -219,7 +244,7 @@ function login_(r) {
   const row = user && peopleRow_(book, id);
   if (!row) fail_('bad_login');
 
-  if (/^\d{4,6}$/.test(row.newPin)) { // the owner reset it in the People tab
+  if (row.newPin) { // the owner reset it in the People tab
     user.pin = pinHash_(user, row.newPin);
     user.sessions = []; user.fails = 0; user.lockedUntil = 0;
     row.sheet.getRange(row.row, 4).setValue('');
@@ -227,7 +252,7 @@ function login_(r) {
   }
   const wait = user.lockedUntil - Date.now();
   if (wait > 0) fail_('locked', Math.ceil(wait / 60000));
-  if (pinHash_(user, String(r.pin)) !== user.pin) {
+  if (pinHash_(user, pin_(r.pin)) !== user.pin) {
     countWrongPin_(user);
     fail_('bad_login');
   }
@@ -289,7 +314,7 @@ function logout_(r) {
 function changePin_(r) {
   const a = auth_(r);
   if (a.user.lockedUntil > Date.now()) fail_('locked', Math.ceil((a.user.lockedUntil - Date.now()) / 60000));
-  if (pinHash_(a.user, String(r.oldPin)) !== a.user.pin) { countWrongPin_(a.user); fail_('bad_old_pin'); }
+  if (pinHash_(a.user, pin_(r.oldPin)) !== a.user.pin) { countWrongPin_(a.user); fail_('bad_old_pin'); }
   a.user.pin = pinHash_(a.user, checkPin_(r.newPin));
   a.user.fails = 0;
   a.user.sessions = a.user.sessions.filter(function (s) { return s.h === a.session; });
@@ -513,9 +538,13 @@ function remove_(r) {
 /* ---------- reports ---------- */
 
 function report_(r) {
-  const a = auth_(r);
   if ((r.from && !isDate_(r.from)) || (r.to && !isDate_(r.to))) fail_('bad_date');
-  const entries = readLog_(a.book, a.user, false).filter(function (e) {
+  const a = locked_(function () {
+    const x = auth_(r);
+    x.entries = readLog_(x.book, x.user, true);
+    return x;
+  });
+  const entries = a.entries.filter(function (e) {
     return (!r.from || e.date >= r.from) && (!r.to || e.date <= r.to);
   });
   if (!entries.length) fail_('nothing_to_export');
@@ -605,18 +634,15 @@ function exportFile_(r) {
 /** Counts emails and new Google Sheets, so nobody can flood the owner's account. */
 function countSend_(user, email) {
   if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(String(email || '')) || email.length > 200) fail_('bad_email');
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) fail_('busy');
-  try {
+  locked_(function () {
     const fresh = loadUser_(user.id), day = new Date().toISOString().slice(0, 10);
     const n = fresh.sends && fresh.sends.day === day ? fresh.sends.n : 0;
     if (n >= SENDS_PER_DAY) fail_('too_many_sends');
+    countToday_('sent', FAMILY_SENDS_PER_DAY, 'too_many_sends');
     fresh.sends = { day: day, n: n + 1 };
     fresh.email = email;
     saveUser_(fresh);
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 function emailReport_(r) {
@@ -625,20 +651,26 @@ function emailReport_(r) {
   countSend_(report.user, email);
   if (MailApp.getRemainingDailyQuota() < 1) fail_('too_many_sends');
   const n = stats_(report.entries);
-  const td = 'style="border:1px solid #ccc;padding:5px 8px;text-align:left;vertical-align:top"';
-  const table = report.tables[0].rows.map(function (row, i) {
-    return '<tr>' + row.map(function (c) {
-      return i ? '<td ' + td + '>' + esc_(c[1]) + '</td>' : '<th ' + td + '>' + esc_(c[1]) + '</th>';
-    }).join('') + '</tr>';
-  }).join('');
+  const html = function (row, tag) {
+    return '<tr>' + row.map(function (c) { return '<' + tag + ' align="left" valign="top">' + esc_(c[1]) + '</' + tag + '>'; }).join('') + '</tr>';
+  };
+  const all = report.tables[0].rows, shown = [];
+  let size = 0;
+  for (let i = all.length - 1; i > 0 && shown.length < EMAIL_ROWS; i--) { // from the newest back
+    const row = html(all[i], 'td');
+    size += utf8_(row).length;
+    if (size > EMAIL_BYTES) break;
+    shown.unshift(row);
+  }
+  const note = shown.length < all.length - 1 ? L.newestOnly : L.attached;
   const line = L.count + ': ' + n.count + ' · ' + L.average + ': ' + n.average + ' · ' + L.lowest + ': ' + n.lowest +
     ' · ' + L.highest + ': ' + n.highest + ' (mg/dL)';
   const title = L.title + ': ' + report.user.name + ', ' + report.from + ' – ' + report.to;
   MailApp.sendEmail({
     to: email, subject: title, name: L.title,
     body: title + '\n' + line + '\n\n' + L.attached,
-    htmlBody: '<h2>' + esc_(title) + '</h2><p>' + esc_(line) + '</p><p>' + esc_(L.attached) +
-      '</p><table style="border-collapse:collapse;font-size:14px">' + table + '</table>',
+    htmlBody: '<h2>' + esc_(title) + '</h2><p>' + esc_(line) + '</p><p>' + esc_(note) +
+      '</p><table border="1" cellpadding="6" style="border-collapse:collapse;font-size:14px">' + html(all[0], 'th') + shown.join('') + '</table>',
     attachments: ['xlsx', 'csv'].map(function (format) {
       const f = fileOf_(report, format);
       return Utilities.newBlob(f.bytes, f.mime, f.name);
@@ -652,12 +684,15 @@ function exportGoogleSheet_(r) {
   const report = report_(r);
   const email = String(r.email || '').trim();
   countSend_(report.user, email);
-  const book = SpreadsheetApp.create(report.labels.title + ' - ' + report.user.name + ' - ' + report.from + ' - ' + report.to);
+  // Shared first and filled after, so a copy that Google will not share stays
+  // blank. It is never used again: someone else might be able to open it.
+  const book = SpreadsheetApp.create('Sugar log (blank copy)');
   try {
     book.addEditor(email);
   } catch (e) {
     fail_('bad_google_email');
   }
+  book.rename(report.labels.title + ' - ' + report.user.name + ' - ' + report.from + ' - ' + report.to);
   const formats = { head: '@', text: '@', num: 'General', date: 'yyyy-mm-dd', time: 'HH:mm' };
   report.tables.forEach(function (t, i) {
     const sheet = i ? book.insertSheet(t.name, i) : book.getSheets()[0].setName(t.name);
@@ -726,7 +761,7 @@ function xlsx_(tables) {
       return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
     }).join('') + '</Types>']);
   files.push(['_rels/.rels', X + '<Relationships xmlns="' + PKG + 'relationships"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>']);
-  files.push(['xl/workbook.xml', X + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><sheets>' +
+  files.push(['xl/workbook.xml', X + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><bookViews><workbookView/></bookViews><sheets>' +
     tables.map(function (t, i) { return '<sheet name="' + esc_(t.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') +
     '</sheets></workbook>']);
   files.push(['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + PKG + 'relationships">' +

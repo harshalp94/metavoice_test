@@ -110,18 +110,18 @@ en: {
   create: 'Create my log', code: 'Family code', codeHint: 'Ask the person who sent you this app.', privacy: 'Whoever set up this app can see everyone’s readings in the family’s Google Sheet.',
   add: 'Add', readings: 'Readings', share: 'Share', settings: 'Settings', today: 'Today', yesterday: 'Yesterday', noneToday: 'No readings yet today', when: 'When', time: 'Time', now: 'Now', date: 'Date',
   clear: 'Clear', erase: 'Erase last digit', more: 'Add food, insulin or medicines', less: 'Hide food, insulin and medicines', food: 'Food eaten', insulin: 'Insulin (units)', meds: 'Medicines taken', notes: 'Notes', optional: 'optional',
-  newMed: 'New medicine', newMedHint: 'For example, Metformin 500', addMed: 'Add', save: 'Save reading', saveChanges: 'Save changes', saving: 'Saving…', saved: 'Saved', undo: 'Undo', undone: 'Reading removed',
+  newMed: 'New medicine', newMedHint: 'For example, Metformin 500', addMed: 'Add', save: 'Save reading', saveChanges: 'Save changes', saving: 'Saving…', saved: 'Saved', undo: 'Undo', undone: 'Reading removed', both: (n, at) => 'Your earlier reading of ' + n + ' at ' + at + ' was saved too. Delete it in Readings if it is wrong.',
   edit: 'Edit reading', cancel: 'Cancel', remove: 'Delete reading', removeSure: 'Tap again to delete', lowNote: 'This is below your low limit. Follow your doctor’s advice for low sugar.', highNote: 'This is very high. Follow your doctor’s advice, and get medical help if you feel unwell.',
   days7: '7 days', days30: '30 days', days90: '90 days', all: 'All', custom: 'Dates', average: 'Average', lowest: 'Lowest', highest: 'Highest', none: 'No readings in this period', noneHint: 'Readings you add will show here.', addFirst: 'Add a reading', trend: 'Sugar over time (mg/dL)', lowLimit: 'Low', highLimit: 'High after meals', units: 'units',
   from: 'From', to: 'To', shareTitle: 'Share or print', count: (n) => n === 1 ? '1 reading' : n + ' readings', xlsx: 'Excel file (.xlsx)', xlsxHint: 'Readings, a daily view and a summary', csv: 'CSV file', csvHint: 'Opens in any spreadsheet app', gsheet: 'Google Sheet', gsheetHint: 'A separate copy that you can open and edit', email: 'Email', emailHint: 'The readings, with Excel and CSV attached', print: 'Print', printHint: 'Print it or save it as a PDF',
-  preparing: 'Preparing…', ready: 'Your file is ready', download: 'Download', shareFile: 'Share', close: 'Close', emailTo: 'Send to this email address', googleTo: 'Email address of your Google account', send: 'Send email', makeSheet: 'Create Google Sheet', sent: 'Email sent to', sheetReady: 'Your Google Sheet is ready', openSheet: 'Open Google Sheet', openAs: 'It opens for', downloaded: 'File sent to your downloads',
+  preparing: 'Preparing…', ready: 'Your file is ready', download: 'Download', shareFile: 'Share', close: 'Close', emailTo: 'Send to this email address', googleTo: 'Email address of your Google account', send: 'Send email', makeSheet: 'Create Google Sheet', sent: 'Email sent to', sheetReady: 'Your Google Sheet is ready', openSheet: 'Open Google Sheet', openAs: 'It opens for', downloaded: 'Look for the file in your downloads',
   language: 'Language', myMeds: 'My medicines', myMedsHint: 'Save them once, then tick them when you add a reading.', removeMed: 'Remove', limits: 'My target range (mg/dL)', limitsHint: 'These are common starting limits. Change them to the numbers from your doctor.', low: 'Low: below', before: 'Before meals, high: above', after: 'After meals, high: from', saveLimits: 'Save target range', changePin: 'Change PIN', oldPin: 'Current PIN', newPin: 'New PIN', signOut: 'Sign out', signedInAs: 'Signed in as', done: 'Saved', retry: 'Try again',
   period: 'Period', readingsCount: 'Readings',
   errors: {
     network: 'Could not connect. Check your internet and try again.', server: 'Something went wrong. Try again.', busy: 'Someone else is saving right now. Try again.', bad_request: 'Something went wrong. Close the app and open it again.',
     bad_code: 'That family code is not right.', bad_name: 'Enter your name, up to 40 letters.', bad_pin_format: 'The PIN needs 4 to 6 digits.', name_taken: 'Someone already uses this name. Add your surname.', bad_login: 'The name or PIN is not right.', bad_old_pin: 'The current PIN is not right.',
     locked: (m) => 'Too many wrong PINs. Try again in ' + m + (m === 1 ? ' minute.' : ' minutes.'), signed_out: 'Please sign in again.', bad_sugar: 'Enter a whole number from 20 to 999 mg/dL.', bad_date: 'Check the date and time. They cannot be in the future.', bad_insulin: 'Enter insulin units from 0 to 300.',
-    bad_targets: 'Check the limits. Low must be at least 40 and below the other two, and none can be over 400.', nothing_to_export: 'No readings in this period.', bad_email: 'Enter one full email address.', bad_google_email: 'Google could not share with this address. Use the address of a Google account.', too_many_sends: 'The limit for today is reached. Try again tomorrow, or download the file.'
+    bad_targets: 'Check the limits. Low must be at least 40 and below the other two, and none can be over 400.', nothing_to_export: 'No readings in this period.', bad_email: 'Enter one full email address.', bad_google_email: 'Google could not share with this address. Use the address of a Google account.', too_many_sends: 'The limit for today is reached. Try again tomorrow, or download the file.', too_many_people: 'Too many new logs were made today. Try again tomorrow.'
   }
 },
 mr: {
@@ -129,18 +129,18 @@ mr: {
   create: 'माझी नोंदवही तयार करा', code: 'कुटुंब कोड', codeHint: 'ज्यांनी हे ॲप पाठवले त्यांना विचारा.', privacy: 'हे ॲप ज्यांनी सुरू केले, त्यांना कुटुंबाच्या Google Sheet मध्ये सर्वांच्या नोंदी दिसतात.',
   add: 'नोंद करा', readings: 'नोंदी', share: 'शेअर करा', settings: 'सेटिंग्ज', today: 'आज', yesterday: 'काल', noneToday: 'आज अजून नोंद नाही', when: 'कधी', time: 'वेळ', now: 'आत्ता', date: 'तारीख',
   clear: 'पुसा', erase: 'शेवटचा अंक पुसा', more: 'जेवण, इन्सुलिन किंवा औषधे लिहा', less: 'जेवण, इन्सुलिन आणि औषधे लपवा', food: 'काय खाल्ले', insulin: 'इन्सुलिन (युनिट)', meds: 'घेतलेली औषधे', notes: 'टीप', optional: 'ऐच्छिक',
-  newMed: 'नवीन औषध', newMedHint: 'उदा. Metformin 500', addMed: 'जोडा', save: 'नोंद जतन करा', saveChanges: 'बदल जतन करा', saving: 'जतन होत आहे…', saved: 'जतन झाले', undo: 'रद्द करा', undone: 'नोंद काढली',
+  newMed: 'नवीन औषध', newMedHint: 'उदा. Metformin 500', addMed: 'जोडा', save: 'नोंद जतन करा', saveChanges: 'बदल जतन करा', saving: 'जतन होत आहे…', saved: 'जतन झाले', undo: 'रद्द करा', undone: 'नोंद काढली', both: (n, at) => 'तुमची आधीची ' + n + ' ही नोंद (' + at + ') सुद्धा जतन झाली आहे. ती चुकीची असेल तर "नोंदी" मध्ये जाऊन काढून टाका.',
   edit: 'नोंद बदला', cancel: 'मागे जा', remove: 'नोंद काढून टाका', removeSure: 'काढण्यासाठी पुन्हा दाबा', lowNote: 'साखर तुमच्या मर्यादेपेक्षा कमी आहे. कमी साखरेसाठी डॉक्टरांनी दिलेला सल्ला पाळा.', highNote: 'साखर खूप जास्त आहे. डॉक्टरांचा सल्ला पाळा आणि बरे वाटत नसेल तर वैद्यकीय मदत घ्या.',
   days7: '7 दिवस', days30: '30 दिवस', days90: '90 दिवस', all: 'सर्व', custom: 'तारखा', average: 'सरासरी', lowest: 'सर्वात कमी', highest: 'सर्वात जास्त', none: 'या काळात नोंदी नाहीत', noneHint: 'तुम्ही केलेल्या नोंदी इथे दिसतील.', addFirst: 'नोंद करा', trend: 'साखरेतील बदल (mg/dL)', lowLimit: 'कमी', highLimit: 'जेवणानंतर जास्त', units: 'युनिट',
   from: 'पासून', to: 'पर्यंत', shareTitle: 'शेअर किंवा प्रिंट करा', count: (n) => n + (n === 1 ? ' नोंद' : ' नोंदी'), xlsx: 'Excel फाइल (.xlsx)', xlsxHint: 'नोंदी, रोजचा तक्ता आणि सारांश', csv: 'CSV फाइल', csvHint: 'कोणत्याही स्प्रेडशीट ॲपमध्ये उघडते', gsheet: 'Google Sheet', gsheetHint: 'वेगळी प्रत, जी तुम्ही उघडू आणि बदलू शकता', email: 'ईमेल', emailHint: 'नोंदी, सोबत Excel आणि CSV फाइल', print: 'प्रिंट', printHint: 'प्रिंट काढा किंवा PDF म्हणून जतन करा',
-  preparing: 'तयार होत आहे…', ready: 'तुमची फाइल तयार आहे', download: 'डाउनलोड करा', shareFile: 'शेअर करा', close: 'बंद करा', emailTo: 'या ईमेल पत्त्यावर पाठवा', googleTo: 'तुमच्या Google खात्याचा ईमेल पत्ता', send: 'ईमेल पाठवा', makeSheet: 'Google Sheet तयार करा', sent: 'ईमेल पाठवला:', sheetReady: 'तुमची Google Sheet तयार आहे', openSheet: 'Google Sheet उघडा', openAs: 'या खात्यातून उघडेल:', downloaded: 'फाइल डाउनलोडमध्ये पाठवली',
+  preparing: 'तयार होत आहे…', ready: 'तुमची फाइल तयार आहे', download: 'डाउनलोड करा', shareFile: 'शेअर करा', close: 'बंद करा', emailTo: 'या ईमेल पत्त्यावर पाठवा', googleTo: 'तुमच्या Google खात्याचा ईमेल पत्ता', send: 'ईमेल पाठवा', makeSheet: 'Google Sheet तयार करा', sent: 'ईमेल पाठवला:', sheetReady: 'तुमची Google Sheet तयार आहे', openSheet: 'Google Sheet उघडा', openAs: 'या खात्यातून उघडेल:', downloaded: 'फाइल डाउनलोडमध्ये पाहा',
   language: 'भाषा', myMeds: 'माझी औषधे', myMedsHint: 'एकदाच लिहून ठेवा. नोंद करताना फक्त निवडा.', removeMed: 'काढा', limits: 'माझी योग्य मर्यादा (mg/dL)', limitsHint: 'या सर्वसाधारण मर्यादा आहेत. डॉक्टरांनी सांगितलेले आकडे इथे लिहा.', low: 'कमी: याखाली', before: 'जेवणापूर्वी जास्त: याच्या वर', after: 'जेवणानंतर जास्त: यापासून', saveLimits: 'मर्यादा जतन करा', changePin: 'पिन बदला', oldPin: 'सध्याचा पिन', newPin: 'नवीन पिन', signOut: 'साइन आउट करा', signedInAs: 'साइन इन केले आहे:', done: 'जतन झाले', retry: 'पुन्हा प्रयत्न करा',
   period: 'कालावधी', readingsCount: 'एकूण नोंदी',
   errors: {
     network: 'संपर्क झाला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.', server: 'काहीतरी चुकले. पुन्हा प्रयत्न करा.', busy: 'आत्ता दुसरे कोणीतरी नोंद करत आहे. पुन्हा प्रयत्न करा.', bad_request: 'काहीतरी चुकले. ॲप बंद करून पुन्हा उघडा.',
     bad_code: 'कुटुंब कोड बरोबर नाही.', bad_name: 'तुमचे नाव लिहा, जास्तीत जास्त 40 अक्षरे.', bad_pin_format: 'पिन 4 ते 6 अंकी हवा.', name_taken: 'हे नाव आधीच वापरले आहे. आडनाव जोडा.', bad_login: 'नाव किंवा पिन बरोबर नाही.', bad_old_pin: 'सध्याचा पिन बरोबर नाही.',
-    locked: (m) => 'पिन अनेकदा चुकला. ' + m + ' मिनिटांनी पुन्हा प्रयत्न करा.', signed_out: 'कृपया पुन्हा साइन इन करा.', bad_sugar: '20 ते 999 mg/dL मधील पूर्ण संख्या लिहा.', bad_date: 'तारीख आणि वेळ तपासा. पुढची वेळ चालणार नाही.', bad_insulin: 'इन्सुलिन 0 ते 300 युनिटमध्ये लिहा.',
-    bad_targets: 'मर्यादा तपासा. कमी मर्यादा किमान 40 आणि इतर दोन्हींपेक्षा कमी हवी. कोणतीही मर्यादा 400 च्या वर नको.', nothing_to_export: 'या काळात नोंदी नाहीत.', bad_email: 'एक पूर्ण ईमेल पत्ता लिहा.', bad_google_email: 'या पत्त्यावर Google ला शेअर करता आले नाही. Google खात्याचा पत्ता वापरा.', too_many_sends: 'आजची मर्यादा संपली. उद्या पुन्हा प्रयत्न करा किंवा फाइल डाउनलोड करा.'
+    locked: (m) => 'पिन अनेकदा चुकला. ' + m + (m === 1 ? ' मिनिटानंतर' : ' मिनिटांनंतर') + ' पुन्हा प्रयत्न करा.', signed_out: 'कृपया पुन्हा साइन इन करा.', bad_sugar: '20 ते 999 mg/dL मधील पूर्ण संख्या लिहा.', bad_date: 'तारीख आणि वेळ तपासा. पुढची वेळ चालणार नाही.', bad_insulin: 'इन्सुलिन 0 ते 300 युनिटमध्ये लिहा.',
+    bad_targets: 'मर्यादा तपासा. कमी मर्यादा किमान 40 आणि इतर दोन्हींपेक्षा कमी हवी. कोणतीही मर्यादा 400 च्या वर नको.', nothing_to_export: 'या काळात नोंदी नाहीत.', bad_email: 'एक पूर्ण ईमेल पत्ता लिहा.', bad_google_email: 'या पत्त्यावर Google ला शेअर करता आले नाही. Google खात्याचा पत्ता वापरा.', too_many_sends: 'आजची मर्यादा संपली. उद्या पुन्हा प्रयत्न करा किंवा फाइल डाउनलोड करा.', too_many_people: 'आज खूप नवीन नोंदवह्या तयार झाल्या. उद्या पुन्हा प्रयत्न करा.'
   }
 }};
 const ICONS = {
@@ -185,7 +185,11 @@ const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); retur
 const locale = () => S.lang === 'mr' ? 'mr-IN-u-nu-latn' : 'en-IN';
 const showDate = (s, o) => new Intl.DateTimeFormat(locale(), o || { weekday: 'short', day: 'numeric', month: 'short' }).format(asDate(s));
 const dayName = (s) => s === iso(new Date()) ? t('today') : s === daysAgo(1) ? t('yesterday') : showDate(s);
-const showTime = (s) => { const p = s.split(':').map(Number); return (p[0] % 12 || 12) + ':' + two(p[1]) + (p[0] < 12 ? ' AM' : ' PM'); };
+const showTime = (s) => {
+  const [hour, min] = s.split(':').map(Number), text = (hour % 12 || 12) + ':' + two(min);
+  if (S.lang === 'en') return text + (hour < 12 ? ' AM' : ' PM');
+  return (hour < 4 || hour >= 20 ? 'रात्री ' : hour < 12 ? 'सकाळी ' : hour < 16 ? 'दुपारी ' : 'संध्याकाळी ') + text;
+};
 const guessSlot = (d) => {
   const m = d.getHours() * 60 + d.getMinutes();
   for (const [until, slot] of [[240, 'other'], [540, 'fasting'], [720, 'afterBreakfast'], [810, 'beforeLunch'], [1020, 'afterLunch'], [1200, 'beforeDinner'], [1320, 'afterDinner']]) if (m < until) return slot;
@@ -215,7 +219,7 @@ async function run(button, busyText, box, work) {
   } finally { button.disabled = false; if (busyText) button.textContent = label; }
 }
 function setUser(u) {
-  S.user = u;
+  S.user = u; S.synced = Date.now(); S.changes = (S.changes || 0) + 1;
   if (u.token) { S.token = u.token; store.set('token', u.token); }
   S.lang = u.lang; store.set('lang', S.lang);
   store.set('names', JSON.stringify([u.name].concat(names().filter((n) => n !== u.name)).slice(0, 6)));
@@ -257,7 +261,7 @@ function signScreen() {
     h('h1', null, t('app')),
     h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); run(go, t('preparing'), err, async () => {
       if (!name.value.trim()) throw { code: 'bad_name' };
-      if (!/^\d{4,6}$/.test(pin.value)) throw { code: 'bad_pin_format' };
+      if (!/^[0-9०-९]{4,6}$/.test(pin.value)) throw { code: 'bad_pin_format' };
       setUser(await call(S.signup ? 'signup' : 'login', { name: name.value, pin: pin.value, code: code.value, lang: S.lang }));
       S.view = 'add'; S.draft = null; render();
     }); } },
@@ -280,17 +284,28 @@ function addScreen() {
   if (!S.draft) S.draft = newDraft();
   const d = S.draft, editing = !!d.editing, u = S.user;
   const now = new Date();
-  const today = u.entries.filter((e) => e.date === iso(now));
+  const strip = h('div', { class: 'today' });
+  const fillStrip = () => {
+    const list = u.entries.filter((e) => e.date === iso(new Date()));
+    strip.dataset.day = iso(new Date());
+    strip.replaceChildren(...(list.length ? [t('today'), ...list.map((e) => h('span', { class: 'r' }, mark(e.status), String(e.sugar)))] : [t('noneToday')]));
+  };
+  fillStrip();
   const number = h('b', { id: 'number', 'aria-live': 'polite' });
   const show = () => { number.textContent = d.sugar || '0'; number.className = d.sugar ? '' : 'none'; };
-  const press = (k) => { clearToast(); d.sugar = k === 'C' ? '' : k === '<' ? d.sugar.slice(0, -1) : (d.sugar + k).replace(/^0+/, '').slice(0, 3); show(); };
+  const press = (k) => { clearToast(); const was = d.sugar; d.sugar = k === 'C' ? '' : k === '<' ? d.sugar.slice(0, -1) : (d.sugar + k).replace(/^0+/, '').slice(0, 3); if (d.tried && d.sugar !== was) d.tried.touched = true; S.tick(); show(); };
   show();
   S.press = press;
   const err = errorBox();
   const saveButton = h('button', { type: 'button', class: 'primary', id: 'save' }, editing ? t('saveChanges') : t('save'));
   saveButton.onclick = () => run(saveButton, t('saving'), err, () => saveDraft());
   const slot = h('select', { id: 'slot', onchange: (e) => { d.slot = e.target.value; } }, u.slots.map((s) => h('option', { value: s }, L().slots[s])));
-  slot.value = d.slot || guessSlot(d.time ? new Date(2000, 0, 1, ...d.time.split(':').map(Number)) : now);
+  // An app left open goes on with the clock, until the person picks a meal or a time.
+  S.tick = () => {
+    slot.value = d.slot || guessSlot(d.time ? new Date(2000, 0, 1, ...d.time.split(':').map(Number)) : new Date());
+    if (strip.dataset.day !== iso(new Date())) fillStrip();
+  };
+  S.tick();
   const timeButton = h('button', { type: 'button', id: 'timeButton', 'aria-expanded': String(d.pickTime), onclick: () => {
     d.pickTime = !d.pickTime;
     if (d.pickTime && !d.date) { const n = new Date(); d.date = iso(n); d.time = clock(n); } else if (!d.pickTime) { d.date = d.time = null; }
@@ -299,7 +314,7 @@ function addScreen() {
 
   return [
     h('div', { class: 'top' },
-      editing ? h('h1', null, t('edit')) : h('div', { class: 'today' }, today.length ? [t('today'), today.map((e) => h('span', { class: 'r' }, mark(e.status), String(e.sugar)))] : t('noneToday')),
+      editing ? h('h1', null, t('edit')) : strip,
       h('div', { class: 'big' }, number, h('span', null, 'mg/dL'))),
     h('main', { class: 'add' },
       h('div', { class: 'pair', style: editing ? 'grid-template-columns:minmax(0,1fr)' : null }, h('label', null, t('when'), slot), !editing && h('div', null, h('label', { for: 'timeButton' }, t('time')), timeButton)),
@@ -353,23 +368,36 @@ function medPicker(d) {
     h('div', { class: 'inline' }, input, add), err);
 }
 
-const putEntry = (e) => { S.user.entries = S.user.entries.filter((x) => x.id !== e.id).concat(e).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : a.date + a.time > b.date + b.time ? 1 : 0)); };
-async function removeEntry(id) { await call('remove', { id }); S.user.entries = S.user.entries.filter((e) => e.id !== id); }
+const putEntry = (e) => { S.changes += 1; S.user.entries = S.user.entries.filter((x) => x.id !== e.id).concat(e).sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : a.date + a.time > b.date + b.time ? 1 : 0)); };
+async function removeEntry(id) { await call('remove', { id }); S.changes += 1; S.user.entries = S.user.entries.filter((e) => e.id !== id); }
 
 async function saveDraft() {
   const d = S.draft, now = new Date(), sugar = Number(d.sugar);
   if (!(sugar >= 20)) throw { code: 'bad_sugar' };
   if (d.insulinBad) throw { code: 'bad_insulin' };
-  const date = d.date === null ? iso(now) : d.date, time = d.time === null ? clock(now) : d.time;
+  S.tick();
+  let id = d.id || newId(), date = d.date === null ? iso(now) : d.date, time = d.time === null ? clock(now) : d.time;
+  let slot = document.getElementById('slot').value;
+  // When an answer got lost, the reading may be saved all the same. Trying it
+  // again uses its id and time, so it is saved once. Another number is another
+  // reading, and must not replace it.
+  const tried = d.tried, lost = !!tried;
+  if (tried && (!tried.touched || (tried.sugar === sugar && now - tried.at < 1800000))) {
+    id = tried.id;
+    if (d.date === null) { date = tried.date; time = tried.time; }
+    if (!d.slot) slot = tried.slot;
+  }
   if (!date || !time || date + time > iso(now) + clock(now)) throw { code: 'bad_date' };
-  d.id = d.id || newId(); // kept if saving fails, so trying again cannot save it twice
-  const entry = await call('save', { entry: { id: d.id, date, time, slot: document.getElementById('slot').value, sugar, food: d.food, insulin: d.insulin === '' ? null : Number(d.insulin), meds: d.meds, notes: d.notes } });
+  if (!d.editing) d.tried = { id, sugar, date, time, slot, at: now, touched: false };
+  const entry = await call('save', { entry: { id, date, time, slot, sugar, food: d.food, insulin: d.insulin === '' ? null : Number(d.insulin), meds: d.meds, notes: d.notes } });
   const editing = d.editing;
   putEntry(entry); S.draft = null;
+  let first = null; // the reading whose answer got lost, if it was saved after all
+  if (lost) try { setUser(await call('session')); first = S.user.entries.find((e) => e.id === tried.id && e.id !== entry.id); } catch (e) { /* the list catches up later */ }
   if (editing) go('readings'); else render();
-  toast(t('saved') + ': ' + entry.sugar + ' · ' + L().status[entry.status],
+  toast(t('saved') + ': ' + entry.sugar + ' · ' + L().status[entry.status] + ' · ' + L().slots[entry.slot],
     editing ? null : { label: t('undo'), run: async () => { try { await removeEntry(entry.id); render(); toast(t('undone')); } catch (e) { toast(message(e)); } } },
-    entry.status === 'low' ? t('lowNote') : entry.sugar >= 300 ? t('highNote') : null);
+    [first && t('both')(first.sugar, showTime(first.time)), entry.status === 'low' ? t('lowNote') : entry.sugar >= 300 ? t('highNote') : ''].filter(Boolean).join(' '));
 }
 
 function bounds() {
@@ -539,7 +567,7 @@ function go(view) { clearToast(); if (view !== 'add' && S.draft && S.draft.editi
 function render() {
   const old = app.querySelector('main'), top = old && app.dataset.view === S.view ? old.scrollTop : 0;
   document.documentElement.lang = S.lang; document.title = t('app');
-  S.press = null;
+  S.press = S.tick = null;
   if (!S.user) { app.replaceChildren(signScreen()); app.dataset.view = ''; return; }
   const screen = { add: addScreen, readings: readingsScreen, share: shareScreen, settings: settingsScreen }[S.view]();
   app.replaceChildren(...screen, h('nav', null, ['add', 'readings', 'share', 'settings'].map((v) =>
@@ -551,6 +579,24 @@ document.addEventListener('keydown', (e) => {
   if (!S.press || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
   if (/^\d$/.test(e.key)) S.press(e.key); else if (e.key === 'Backspace') S.press('<'); else if (e.key === 'Enter') document.getElementById('save').click();
 });
+
+/** Back from the background: the clock has moved, and others may have changed the log. */
+async function wake() {
+  if (document.visibilityState === 'hidden' || !S.user) return;
+  if (S.tick) S.tick();
+  if (S.syncing || Math.abs(Date.now() - S.synced) < 300000) return;
+  S.syncing = true;
+  const before = S.changes;
+  try {
+    const u = await call('session');
+    const typing = /^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName) || document.querySelector('dialog[open]') || document.querySelector('button:disabled:not([id^=to-])');
+    const med = document.getElementById('newMed'), unsaved = S.view === 'settings' || (med && med.value); // these are kept nowhere else
+    if (S.user && S.changes === before && !typing && !unsaved) { setUser(u); render(); }
+  } catch (e) { if (e.code === 'signed_out' && S.user) signedOut(message(e)); } finally { S.syncing = false; }
+}
+document.addEventListener('visibilitychange', wake);
+addEventListener('pageshow', wake);
+setInterval(() => { if (S.tick) S.tick(); }, 20000);
 
 async function boot() {
   if (!S.token) return render();
