@@ -166,7 +166,7 @@ test('readings show averages and a chart, and can be changed and deleted', { ski
   p.seed(daysBefore(40), '08:00', 'fasting', 300); p.seed(daysBefore(1), '08:00', 'fasting', 100); p.seed(day, '08:00', 'fasting', 140, { food: 'Upma' });
   await p.open(); await p.page.click('#nav-readings');
   assert.deepEqual(await p.page.locator('.stats b').allTextContents(), ['120', '100', '140'], 'the last 30 days');
-  assert.equal(await p.page.locator('.chart path').count(), 2);
+  await p.page.waitForFunction(() => document.querySelectorAll('.chart path').length === 2);
   await p.page.click('.seg button:text-is("All")'); assert.equal(await p.page.locator('.row').count(), 3);
   await p.page.click('.row >> nth=0'); assert.equal(await p.page.inputValue('#food'), 'Upma');
   await p.page.click('.keys .word'); await p.type(110); await p.save();
@@ -208,7 +208,8 @@ test('in Marathi, no English is left but names of things', { skip }, async (t) =
   await p.page.click('#nav-add'); await p.page.click('#more'); await p.page.click('#save'); await p.has('20 ते 999'); await check('error');
   await p.type(65); await p.save(); await check('saved');
   await p.page.click('#nav-share'); await p.page.click('#to-email'); await check('email');
-  assert.equal(p.rows()[0][4], 'कमी');
+  assert.equal(p.rows()[0][4], 'कमी'); await p.page.click('dialog .second');
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await check('sign in'); await p.page.click('#forgot'); await check('forgot'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#checkNumber'); await check('number');
 });
 
 test('switching language changes the app and the headings of the person’s tab', { skip }, async (t) => {
@@ -266,14 +267,21 @@ test('an easy PIN is refused, and wrong PINs are told to the person', { skip }, 
   await p.page.reload(); await p.page.waitForSelector('#number'); await p.page.waitForTimeout(1100); assert.equal(await p.page.locator('.toast').count(), 0);
 });
 
-test('someone who forgot the PIN chooses a new one after the owner ticks Reset PIN', { skip }, async (t) => {
+test('someone who forgot the PIN chooses a new one and reads out a number, and the owner ticks it', { skip }, async (t) => {
   const p = await phone(t, { name: 'Asha' }); p.seed(day, '08:00', 'fasting', 123); await p.open();
-  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await p.page.click('#forgot'); await p.has('tick “Reset PIN” next to your name');
-  await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.has('Your PIN has not been reset yet.');
-  p.world.edit('People', 2, 4, true); await p.page.click('form .primary'); await p.has('123');
-  p.world.edit('People', 2, 4, true); await p.type(150); await p.page.click('#save'); await p.has('Please sign in again.'); // signed out at once
-  await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.has('Your PIN was reset. Choose a new one.');
-  assert.equal(await p.page.inputValue('#pin'), ''); await p.page.fill('#pin', '6183'); await p.page.click('form .primary'); await p.has('123');
+  const forgot = async (pin) => { await p.page.click('#forgot'); await p.page.fill('#pin', pin); await p.page.click('form .primary'); };
+  await p.page.click('#nav-settings'); await p.page.click('#signOut'); await forgot('6183'); await p.page.waitForSelector('#checkNumber');
+  await p.page.click('text=Cancel'); await forgot('7391'); await p.page.waitForSelector('#checkNumber'); // changed their mind, on the same phone
+  assert.equal(await p.page.textContent('#checkNumber'), p.world.checkNumber());
+  await p.page.click('form .primary'); await p.has('Not ticked yet.');
+  p.world.tick(); await p.page.click('form .primary'); await p.has('123');
+  await p.page.reload(); await p.page.waitForSelector('#number'); // signed in like anyone else
+});
+
+test('a new PIN works after the app was closed in between', { skip }, async (t) => {
+  const p = await phone(t, { name: 'Asha' }); await p.open(); await p.page.click('#nav-settings'); await p.page.click('#signOut');
+  await p.page.click('#forgot'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#checkNumber');
+  p.world.tick(); await p.page.goto(p.home); await p.page.waitForSelector('#pin'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
 });
 
 test('what people type is shown as text, never run', { skip }, async (t) => {

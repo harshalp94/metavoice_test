@@ -41,6 +41,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .sign{background:var(--jamun);color:var(--on-jamun);overflow-y:auto;flex:1;padding:22px 20px;display:flex;flex-direction:column;gap:20px}
 .sign h1{font-size:38px}.sign form{background:var(--bg);color:var(--ink);border-radius:20px;padding:20px;display:grid;gap:14px}
 .sign .drop{flex:none;align-self:center;width:92px;height:110px}
+.number{font-size:64px;font-weight:800;line-height:1.1;letter-spacing:.08em;text-align:center}
 .names{display:flex;flex-wrap:wrap;gap:8px}
 
 .today{display:flex;gap:8px;align-items:center;overflow-x:auto;min-height:36px;white-space:nowrap;font-weight:600}
@@ -106,7 +107,7 @@ dialog a.primary{display:grid;place-items:center;text-decoration:none}
 {
 const T = {
 en: {
-  app: 'Sugar log', signIn: 'Sign in', name: 'Your name', pin: 'PIN', pinHint: '4 to 6 digits', forgot: 'Forgot your PIN?', forgotHelp: 'Ask the person who set up this app to tick “Reset PIN” next to your name. Then choose a new PIN here.', saveNewPin: 'Save new PIN', pinAdvice: 'Do not use your bank or phone PIN, a year, or an easy one such as 1234.', wrongPins: (n) => 'There were ' + n + ' tries with a wrong PIN since you were last here. If that was not you, change your PIN in Settings.', first: 'First time? Create your log', have: 'Already have a log? Sign in',
+  app: 'Sugar log', signIn: 'Sign in', name: 'Your name', pin: 'PIN', pinHint: '4 to 6 digits', forgot: 'Forgot your PIN?', forgotHelp: 'Choose a new PIN. You then get a number to read to the person who set up this app.', saveNewPin: 'Continue', tellNumber: 'Read this number to the person who set up this app', tellNote: 'They tick “Reset PIN” next to your name if they see the same number. Then press Continue. If you close the app now, sign in with your new PIN after they have ticked.', pinAdvice: 'Do not use your bank or phone PIN, a year, or an easy one such as 1234.', wrongPins: (n) => 'There were ' + n + ' tries with a wrong PIN since you were last here. If that was not you, change your PIN in Settings.', first: 'First time? Create your log', have: 'Already have a log? Sign in',
   create: 'Create my log', code: 'Family code', codeHint: 'Ask the person who sent you this app.', privacy: 'Whoever set up this app can see everyone’s readings in the family’s Google Sheet.',
   add: 'Add', readings: 'Readings', share: 'Share', settings: 'Settings', today: 'Today', yesterday: 'Yesterday', noneToday: 'No readings yet today', when: 'When', time: 'Time', now: 'Now', date: 'Date',
   clear: 'Clear', erase: 'Erase last digit', more: 'Add food, insulin or medicines', less: 'Hide food, insulin and medicines', food: 'Food eaten', insulin: 'Insulin (units)', meds: 'Medicines taken', notes: 'Notes', optional: 'optional',
@@ -119,13 +120,13 @@ en: {
   period: 'Period', readingsCount: 'Readings',
   errors: {
     network: 'Could not connect. Check your internet and try again.', server: 'Something went wrong. Try again.', busy: 'Someone else is saving right now. Try again.', bad_request: 'Something went wrong. Close the app and open it again.',
-    bad_code: 'That family code is not right.', sheet_changed: 'The Setup or People tab in the Google Sheet was changed. Ask the person who set up this app to undo that.', bad_name: 'Enter your name in English or Marathi letters, up to 40.', choose_pin: 'Your PIN was reset. Choose a new one.', no_reset: 'Your PIN has not been reset yet. Ask the person who set up this app to tick “Reset PIN” next to your name, then try again.', weak_pin: 'That PIN is too easy to guess. Do not use a year, 1234 or 1111.', too_many_readings: 'There is no room for more readings on this day.', too_many_addresses: 'You can send to 3 different addresses in 30 days. Use one of those, or download the file.', bad_pin_format: 'The PIN needs 4 to 6 digits.', name_taken: 'Someone already uses this name. Add your surname.', bad_login: 'The name or PIN is not right.', bad_old_pin: 'The current PIN is not right.',
+    bad_code: 'That family code is not right.', sheet_changed: 'The Setup or People tab in the Google Sheet was changed. Ask the person who set up this app to undo that.', bad_name: 'Enter your name in English or Marathi letters, up to 40.', no_such_name: 'There is no log with this name. Check the spelling.', reset_waiting: (m) => 'Someone just asked for a new PIN for this name. Try again in ' + m + (m === 1 ? ' minute.' : ' minutes.') + ' If it was not you, tell the person who set up this app not to tick it.', not_ticked: 'Not ticked yet. Ask them to tick “Reset PIN” next to your name, then press Continue.', weak_pin: 'That PIN is too easy to guess. Do not use a year, 1234 or 1111.', too_many_readings: 'There is no room for more readings on this day.', too_many_addresses: 'You can send to 3 different addresses in 30 days. Use one of those, or download the file.', bad_pin_format: 'The PIN needs 4 to 6 digits.', name_taken: 'Someone already uses this name. Add your surname.', bad_login: 'The name or PIN is not right.', bad_old_pin: 'The current PIN is not right.',
     locked: (m) => 'Too many wrong PINs. Try again in ' + m + (m === 1 ? ' minute.' : ' minutes.'), signed_out: 'Please sign in again.', bad_sugar: 'Enter a whole number from 20 to 999 mg/dL.', bad_date: 'Check the date and time. They cannot be in the future.', bad_insulin: 'Enter insulin units from 0 to 300.',
     bad_targets: 'Check the limits. Low must be at least 40 and below the other two, and none can be over 400.', nothing_to_export: 'No readings in this period.', bad_email: 'Enter one full email address.', bad_google_email: 'Google could not share with this address. Use the address of a Google account.', too_many_sends: 'The limit for today is reached. Try again tomorrow, or download the file.', too_many_people: 'Too many new logs were made today. Try again tomorrow.'
   }
 },
 mr: {
-  app: 'साखर नोंद', signIn: 'साइन इन करा', name: 'तुमचे नाव', pin: 'पिन', pinHint: '4 ते 6 अंक', forgot: 'पिन विसरलात?', forgotHelp: 'हे ॲप ज्यांनी सुरू केले, त्यांना तुमच्या नावापुढे “पिन रीसेट करा” वर टिक करायला सांगा. मग इथे नवीन पिन निवडा.', saveNewPin: 'नवीन पिन जतन करा', pinAdvice: 'बँकेचा किंवा फोनचा पिन, वर्ष किंवा 1234 सारखा सोपा पिन वापरू नका.', wrongPins: (n) => 'तुम्ही मागे आल्यापासून ' + n + ' वेळा चुकीचा पिन टाकला गेला. तो तुम्ही टाकला नसेल तर सेटिंग्जमध्ये पिन बदला.', first: 'पहिल्यांदा आलात? तुमची नोंदवही तयार करा', have: 'आधीच नोंदवही आहे? साइन इन करा',
+  app: 'साखर नोंद', signIn: 'साइन इन करा', name: 'तुमचे नाव', pin: 'पिन', pinHint: '4 ते 6 अंक', forgot: 'पिन विसरलात?', forgotHelp: 'नवीन पिन निवडा. मग तुम्हाला एक क्रमांक दिसेल. तो हे ॲप ज्यांनी सुरू केले त्यांना सांगा.', saveNewPin: 'पुढे चला', tellNumber: 'हे ॲप ज्यांनी सुरू केले, त्यांना हा क्रमांक सांगा', tellNote: 'त्यांना तोच क्रमांक दिसला तर ते तुमच्या नावापुढे “पिन रीसेट करा” वर टिक करतील. मग “पुढे चला” दाबा. आत्ता ॲप बंद केले, तर त्यांनी टिक केल्यावर नवीन पिनने साइन इन करा.', pinAdvice: 'बँकेचा किंवा फोनचा पिन, वर्ष किंवा 1234 सारखा सोपा पिन वापरू नका.', wrongPins: (n) => 'तुम्ही मागे आल्यापासून ' + n + ' वेळा चुकीचा पिन टाकला गेला. तो तुम्ही टाकला नसेल तर सेटिंग्जमध्ये पिन बदला.', first: 'पहिल्यांदा आलात? तुमची नोंदवही तयार करा', have: 'आधीच नोंदवही आहे? साइन इन करा',
   create: 'माझी नोंदवही तयार करा', code: 'कुटुंब कोड', codeHint: 'ज्यांनी हे ॲप पाठवले त्यांना विचारा.', privacy: 'हे ॲप ज्यांनी सुरू केले, त्यांना कुटुंबाच्या Google Sheet मध्ये सर्वांच्या नोंदी दिसतात.',
   add: 'नोंद करा', readings: 'नोंदी', share: 'शेअर करा', settings: 'सेटिंग्ज', today: 'आज', yesterday: 'काल', noneToday: 'आज अजून नोंद नाही', when: 'कधी', time: 'वेळ', now: 'आत्ता', date: 'तारीख',
   clear: 'पुसा', erase: 'शेवटचा अंक पुसा', more: 'जेवण, इन्सुलिन किंवा औषधे लिहा', less: 'जेवण, इन्सुलिन आणि औषधे लपवा', food: 'काय खाल्ले', insulin: 'इन्सुलिन (युनिट)', meds: 'घेतलेली औषधे', notes: 'टीप', optional: 'ऐच्छिक',
@@ -138,7 +139,7 @@ mr: {
   period: 'कालावधी', readingsCount: 'एकूण नोंदी',
   errors: {
     network: 'संपर्क झाला नाही. इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.', server: 'काहीतरी चुकले. पुन्हा प्रयत्न करा.', busy: 'आत्ता दुसरे कोणीतरी नोंद करत आहे. पुन्हा प्रयत्न करा.', bad_request: 'काहीतरी चुकले. ॲप बंद करून पुन्हा उघडा.',
-    bad_code: 'कुटुंब कोड बरोबर नाही.', sheet_changed: 'Google Sheet मधील Setup किंवा People टॅब बदलला आहे. हे ॲप ज्यांनी सुरू केले, त्यांना तो बदल मागे घ्यायला सांगा.', bad_name: 'तुमचे नाव मराठी किंवा इंग्रजी अक्षरांत लिहा, जास्तीत जास्त 40 अक्षरे.', choose_pin: 'तुमचा पिन रीसेट झाला आहे. नवीन पिन निवडा.', no_reset: 'तुमचा पिन अजून रीसेट झालेला नाही. हे ॲप ज्यांनी सुरू केले, त्यांना तुमच्या नावापुढे “पिन रीसेट करा” वर टिक करायला सांगा आणि पुन्हा प्रयत्न करा.', weak_pin: 'हा पिन ओळखणे खूप सोपे आहे. वर्ष, 1234 किंवा 1111 वापरू नका.', too_many_readings: 'या दिवसासाठी आणखी नोंदी करता येणार नाहीत.', too_many_addresses: '30 दिवसांत 3 वेगवेगळ्या पत्त्यांवर पाठवता येते. त्यांपैकी एक वापरा किंवा फाइल डाउनलोड करा.', bad_pin_format: 'पिन 4 ते 6 अंकी हवा.', name_taken: 'हे नाव आधीच वापरले आहे. आडनाव जोडा.', bad_login: 'नाव किंवा पिन बरोबर नाही.', bad_old_pin: 'सध्याचा पिन बरोबर नाही.',
+    bad_code: 'कुटुंब कोड बरोबर नाही.', sheet_changed: 'Google Sheet मधील Setup किंवा People टॅब बदलला आहे. हे ॲप ज्यांनी सुरू केले, त्यांना तो बदल मागे घ्यायला सांगा.', bad_name: 'तुमचे नाव मराठी किंवा इंग्रजी अक्षरांत लिहा, जास्तीत जास्त 40 अक्षरे.', no_such_name: 'या नावाची नोंदवही नाही. नाव बरोबर लिहिले आहे का ते पाहा.', reset_waiting: (m) => 'या नावासाठी आत्ताच कोणीतरी नवीन पिन मागितला आहे. ' + m + (m === 1 ? ' मिनिटानंतर' : ' मिनिटांनंतर') + ' पुन्हा प्रयत्न करा. तो तुम्ही मागितला नसेल, तर हे ॲप ज्यांनी सुरू केले त्यांना टिक न करायला सांगा.', not_ticked: 'अजून टिक झालेले नाही. तुमच्या नावापुढे “पिन रीसेट करा” वर टिक करायला सांगा आणि मग “पुढे चला” दाबा.', weak_pin: 'हा पिन ओळखणे खूप सोपे आहे. वर्ष, 1234 किंवा 1111 वापरू नका.', too_many_readings: 'या दिवसासाठी आणखी नोंदी करता येणार नाहीत.', too_many_addresses: '30 दिवसांत 3 वेगवेगळ्या पत्त्यांवर पाठवता येते. त्यांपैकी एक वापरा किंवा फाइल डाउनलोड करा.', bad_pin_format: 'पिन 4 ते 6 अंकी हवा.', name_taken: 'हे नाव आधीच वापरले आहे. आडनाव जोडा.', bad_login: 'नाव किंवा पिन बरोबर नाही.', bad_old_pin: 'सध्याचा पिन बरोबर नाही.',
     locked: (m) => 'पिन अनेकदा चुकला. ' + m + (m === 1 ? ' मिनिटानंतर' : ' मिनिटांनंतर') + ' पुन्हा प्रयत्न करा.', signed_out: 'कृपया पुन्हा साइन इन करा.', bad_sugar: '20 ते 999 mg/dL मधील पूर्ण संख्या लिहा.', bad_date: 'तारीख आणि वेळ तपासा. पुढची वेळ चालणार नाही.', bad_insulin: 'इन्सुलिन 0 ते 300 युनिटमध्ये लिहा.',
     bad_targets: 'मर्यादा तपासा. कमी मर्यादा किमान 40 आणि इतर दोन्हींपेक्षा कमी हवी. कोणतीही मर्यादा 400 च्या वर नको.', nothing_to_export: 'या काळात नोंदी नाहीत.', bad_email: 'एक पूर्ण ईमेल पत्ता लिहा.', bad_google_email: 'या पत्त्यावर Google ला शेअर करता आले नाही. Google खात्याचा पत्ता वापरा.', too_many_sends: 'आजची मर्यादा संपली. उद्या पुन्हा प्रयत्न करा किंवा फाइल डाउनलोड करा.', too_many_people: 'आज खूप नवीन नोंदवह्या तयार झाल्या. उद्या पुन्हा प्रयत्न करा.'
   }
@@ -245,6 +246,24 @@ function langSwitch(change) {
     h('button', { type: 'button', lang: k, 'aria-pressed': String(S.lang === k), onclick: (e) => change(k, e.currentTarget) }, name)));
 }
 
+/** Someone chose a new PIN. The number shows the owner that it was really them. */
+function waitScreen() {
+  const err = errorBox(), w = S.wait;
+  const next = h('button', { type: 'button', class: 'primary', onclick: () => run(next, t('preparing'), err, async () => {
+    setUser(await call('finishReset', { name: w.name, pin: w.pin, code: w.code, ticket: w.ticket, lang: S.lang }));
+    signedIn(w.code);
+  }) }, t('saveNewPin'));
+  return h('div', { class: 'sign' },
+    langSwitch((k) => { S.lang = k; store.set('lang', k); render(); }),
+    h('form', { onsubmit: (e) => e.preventDefault() }, h('h2', null, t('tellNumber')), h('p', { class: 'number', id: 'checkNumber' }, w.number),
+      h('p', { class: 'muted' }, t('tellNote')), err, next,
+      h('button', { type: 'button', class: 'plain', onclick: () => { S.wait = null; S.reset = false; render(); } }, t('cancel'))));
+}
+function signedIn(code) {
+  S.code = code; S.askCode = S.reset = false; S.wait = null; store.set('code', code);
+  S.view = 'add'; S.draft = null; render();
+}
+
 function signScreen() {
   const err = errorBox();
   const keep = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
@@ -270,19 +289,23 @@ function signScreen() {
       try {
         for (;;) {
           try {
-            setUser(await call(S.signup ? 'signup' : S.reset ? 'resetPin' : 'login', { name: name.value, pin: pin.value, code: codes[0], lang: S.lang }));
+            const who = { name: name.value, pin: pin.value, code: codes[0], lang: S.lang };
+            if (S.reset) {
+              S.wait = Object.assign(who, await call('askReset', Object.assign({ ticket: S.ticket }, who)));
+              S.ticket = S.wait.ticket; // lets this phone ask again, say with another PIN
+              S.code = codes[0]; store.set('code', S.code);
+              return render();
+            }
+            setUser(await call(S.signup ? 'signup' : 'login', who));
             break;
           } catch (e) { if (e.code !== 'bad_code' || codes.length < 2) throw e; codes.shift(); }
         }
       } catch (e) {
-        if (e.code === 'choose_pin') { S.reset = true; pin.value = ''; } // the owner ticked Reset PIN
-        else if (e.code === 'bad_code' && !askCode) S.askCode = true; // the family has a new code
-        else throw e;
-        render();
+        if (e.code !== 'bad_code' || askCode) throw e;
+        S.askCode = true; render(); // the family has a new code
         document.querySelector('.error').textContent = message(e); return;
       }
-      S.code = codes[0]; S.askCode = S.reset = false; store.set('code', S.code);
-      S.view = 'add'; S.draft = null; render();
+      signedIn(codes[0]);
     }); } },
       known.length > 1 && h('div', { class: 'names' }, known.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => { name.value = n; pin.value = ''; pin.focus(); } }, n))),
       h('label', null, t('name'), name),
@@ -589,7 +612,7 @@ function render() {
   const old = app.querySelector('main'), top = old && app.dataset.view === S.view ? old.scrollTop : 0;
   document.documentElement.lang = S.lang; document.title = t('app');
   S.press = S.tick = null;
-  if (!S.user) { app.replaceChildren(signScreen()); app.dataset.view = ''; return; }
+  if (!S.user) { app.replaceChildren(S.wait ? waitScreen() : signScreen()); app.dataset.view = ''; return; }
   const screen = { add: addScreen, readings: readingsScreen, share: shareScreen, settings: settingsScreen }[S.view]();
   app.replaceChildren(...screen, h('nav', null, ['add', 'readings', 'share', 'settings'].map((v) =>
     h('button', { type: 'button', id: 'nav-' + v, 'aria-current': S.view === v ? 'page' : null, onclick: () => { if (v === 'add' && S.draft && S.draft.editing) S.draft = null; go(v); } }, icon(v), t(v)))));

@@ -27,15 +27,15 @@ On each phone, open that family link, press **Create my log**, and add the page 
 
 | To do this | Do this in the Google Sheet |
 | --- | --- |
-| Help someone who forgot their PIN or is locked out | Tick **Reset PIN** beside their name in the **People** tab. The person then presses *Forgot your PIN?* in the app and chooses a new PIN. You never see it. Tick it when they are ready: until they choose, anyone with the family link could choose for them. |
+| Help someone who forgot their PIN or is locked out | They press *Forgot your PIN?* in the app, choose a new PIN, and read you the 3-digit check number that they see. Tick **Reset PIN** in the **People** tab **only if the same number stands beside their name**. If it is another number, someone else is trying to get in: do not tick, and get a new family code. You never see the PIN. |
 | Remove a person | Delete their row in **People**, then get a new family code (next line). Delete their tab too if the readings should go. |
 | Get a new family code | Delete the code in **Setup**. A new one appears, and the old link stops working. Phones that are signed in go on working. Send the new link to the family, since signing in needs it. Everyone opens it once and adds it to the Home Screen again. |
-| A phone is lost | The person signs in on another phone and changes their PIN in Settings, which signs out the lost phone. If they forgot the PIN, get a new family code **first**, then tick **Reset PIN**. Otherwise whoever has the phone could choose the new PIN. |
+| A phone is lost | The person signs in on another phone and changes their PIN in Settings, or resets it as above if they forgot it. Either way, the lost phone is signed out. |
 | Correct a reading | Change it in the app or in the person's tab. |
 
 **Leave the *Setup* and *People* tabs as they are**, apart from the changes above. If one is renamed or its columns move, the app stops and says so until you undo it. Nothing is lost.
 
-To install a newer version of these files, paste them again, then **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The link stays the same.
+To install a newer version of these files, paste them again, then **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The link stays the same, and so do all readings.
 
 ## Good to know
 

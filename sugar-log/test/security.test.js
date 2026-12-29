@@ -27,8 +27,7 @@ test('easy PINs are refused, for joining, changing and resetting', () => {
   for (const pin of ['1111', '000000', '1234', '4321', '0123', '7890', '123456', '1212', '252525', '1958', '2026']) {
     assert.equal(join('Ravi', { pin }).error, 'weak_pin', pin); assert.equal(act('changePin', { oldPin: '4826', newPin: pin }).error, 'weak_pin', pin);
   }
-  w.edit('People', 2, 4, true);
-  assert.equal(w.api({ action: 'resetPin', name: 'Asha', pin: '1234', code: w.code() }).error, 'weak_pin');
+  assert.equal(w.api({ action: 'askReset', name: 'Asha', pin: '1234', code: w.code() }).error, 'weak_pin');
 });
 
 test('guessing PINs without a break gets few tries, and a new family code ends it', () => {
@@ -39,8 +38,8 @@ test('guessing PINs without a break gets few tries, and a new family code ends i
   }
   assert.ok(guesses >= 5 && guesses < 100, guesses + ' tries in ten days, of about 9,800 PINs');
   w.edit('Setup', 3, 2, ''); assert.equal(login('Asha', '6900', code).error, 'bad_code');
-  w.edit('People', 2, 4, true); assert.equal(w.api({ action: 'resetPin', name: 'Asha', pin: '7391', code }).error, 'bad_code');
-  assert.equal(w.api({ action: 'resetPin', name: 'Asha', pin: '7391', code: w.code() }).ok, true);
+  assert.equal(w.api({ action: 'askReset', name: 'Asha', pin: '7391', code }).error, 'bad_code');
+  w.api({ action: 'askReset', name: 'Asha', pin: '7391', code: w.code() }); w.tick(); assert.equal(login('Asha', '7391').ok, true);
 });
 
 test('guessing between the sign-ins of the real person gains little', () => {
@@ -74,6 +73,31 @@ test('a token cannot be made up from two people, and every action needs one', ()
   }
   for (const action of ['__proto__', 'constructor', 'toString', 'signup_', null, {}, 7]) assert.equal(w.api({ action, token: a }).error, 'bad_request');
   for (const r of [null, 7, 'x', []]) assert.equal(w.api(r).error, 'bad_request');
+});
+
+test('someone with the family link cannot get their own PIN ticked in place of the real person’s', () => {
+  const { w, login } = family('Asha'), ask = (pin, x) => w.api({ action: 'askReset', name: 'Asha', pin, code: w.code(), ...x });
+  const real = ask('7391').data;
+  for (let i = 0; i < 4; i++) { assert.equal(ask('6183').error, 'reset_waiting'); assert.equal(ask('6183', { ticket: 'guess' }).error, 'reset_waiting'); w.shiftClock(60000); }
+  assert.equal(w.checkNumber(), real.number, 'the number that the owner sees is still hers');
+  assert.equal(w.api({ action: 'finishReset', name: 'Asha', pin: '6183', code: w.code(), ticket: 'guess' }).error, 'bad_login');
+  w.tick(); assert.notEqual(ask('6183').data.number, real.number); // too late: the tick already went to the real person
+  assert.equal(login('Asha', '7391').ok, true); assert.equal(login('Asha', '6183').error, 'bad_login'); assert.equal(login('Asha', '7391').ok, true);
+});
+
+test('if the other one asks first, the numbers differ, and without a tick nothing changes', () => {
+  const { w, login, act } = family('Asha'), ask = (pin, x) => w.api({ action: 'askReset', name: 'Asha', pin, code: w.code(), ...x });
+  const other = ask('6183').data; assert.equal(ask('7391').error, 'reset_waiting'); w.shiftClock(6 * 60000);
+  const real = ask('7391').data; assert.equal(w.checkNumber(), real.number); assert.equal(act('session').ok, true);
+  assert.equal(w.api({ action: 'finishReset', name: 'Asha', pin: '6183', code: w.code(), ticket: other.ticket }).error, 'bad_login');
+  w.tick(); assert.equal(login('Asha', '6183').error, 'bad_login'); assert.equal(login('Asha', '7391').ok, true);
+});
+
+test('a tick without a waiting PIN, or a day late, lets nobody in', () => {
+  const { w, login, act } = family('Asha'), ask = (pin) => w.api({ action: 'askReset', name: 'Asha', pin, code: w.code() }), box = () => w.main.getSheetByName('People').getRange(2, 4).getValue();
+  w.tick(); assert.equal(ask('6183').ok, true); assert.equal(box(), false, 'an early tick is no yes to what comes later'); assert.equal(login('Asha', '6183').error, 'bad_login');
+  w.shiftClock(25 * HOUR); w.tick(); assert.equal(login('Asha', '6183').error, 'bad_login'); assert.equal(login('Asha', '4826').ok, true); assert.equal(act('session').ok, true); assert.equal(box(), false); assert.equal(w.checkNumber(), '');
+  assert.equal(ask('7391').ok, true); w.edit('People', 2, 4, 'TRUE'); assert.equal(login('Asha', '7391').error, 'bad_login', 'the word TRUE is no tick');
 });
 
 test('removing someone and making a new code shuts them out', () => {
