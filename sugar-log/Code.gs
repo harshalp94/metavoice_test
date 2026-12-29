@@ -47,7 +47,15 @@ const LABELS = {
   }
 };
 
-const PEOPLE_HELP = 'If someone forgot their PIN or is locked out, they press “Forgot your PIN?” in the app, choose a new PIN and read you a check number. In the People tab, tick Reset PIN only if the same number stands beside their name. To remove someone, delete their row there and get a new family code.';
+// In the Setup tab, in English and Marathi.
+const HELP = [
+  ['Anyone with the family code can create a log, and signing in needs it. Delete the code above to get a new one: the old link then stops working for signing in.',
+    'कुटुंब कोड असलेली कोणीही व्यक्ती नोंदवही तयार करू शकते, आणि साइन इन करण्यासाठी तो लागतो. नवीन कोड हवा असेल तर वरचा कोड पुसा. मग जुन्या लिंकने साइन इन करता येणार नाही.'],
+  ['Forgotten PIN: the person presses “Forgot your PIN?” in the app, chooses a new PIN and reads you a check number. Type that number next to their name in the People tab, but only if you hear it from the person themselves. If it does not work, have them ask again and read you the new number. Typing 0 drops all requests for that name. To remove someone, delete their row there and get a new family code.',
+    'पिन विसरल्यास: ती व्यक्ती ॲपमध्ये “पिन विसरलात?” दाबते, नवीन पिन निवडते आणि तुम्हाला एक तपासणी क्रमांक सांगते. तो क्रमांक People टॅबमध्ये त्यांच्या नावापुढे लिहा, पण त्या व्यक्तीने स्वतः सांगितला तरच. तो चालला नाही, तर त्यांना पुन्हा मागायला सांगा आणि नवीन क्रमांक लिहा. 0 लिहिल्यास त्या नावाच्या सर्व विनंत्या रद्द होतात. कोणाला काढायचे असेल तर तिथली त्यांची ओळ काढून टाका आणि नवीन कुटुंब कोड घ्या.'],
+  ['You can read and correct readings in each person’s tab. Everyone who can open this Google Sheet can see them.',
+    'प्रत्येकाच्या टॅबमध्ये तुम्ही नोंदी पाहू आणि दुरुस्त करू शकता. ही Google Sheet उघडू शकणाऱ्या प्रत्येकाला त्या दिसतात.']
+];
 
 const FILL = { low: '#D6E6FF', normal: '#D9F2DC', high: '#FFDAD6', head: '#EADDF0' };
 const COLS = 10; // the nine columns above and a hidden id
@@ -55,9 +63,9 @@ const SESSION_DAYS = 60; // counted from the last use
 const CODE_LENGTH = 8;
 const FREE_TRIES = 5; // wrong PINs before a name is locked
 const TRY_BACK_MS = 4 * 3600000; // one wrong PIN is forgotten after this long
-const RESET_HOLD_MS = 5 * 60000; // nobody else can ask for a new PIN for the same name
+const RESETS_WAITING = 3; // requests for a new PIN, for one name
 const RESET_LASTS_MS = 24 * 3600000;
-const PEOPLE_LAYOUT = '3'; // raise it when layPeople_ changes
+const PEOPLE_LAYOUT = '5'; // raise it when layPeople_ changes
 const READINGS_PER_DAY = 50;
 const READINGS = 20000; // for one person
 const SENDS_PER_DAY = 10; // emails and Google Sheet copies, for one person
@@ -153,11 +161,8 @@ function ensureSetup_() {
     ['Family code · कुटुंब कोड', newCode_()],
     ['App link · ॲपची लिंक', ''],
     ['Send this link to your family · ही लिंक कुटुंबाला पाठवा', ''],
-    ['', ''],
-    ['Anyone with the family code can create a log. Delete the code above to get a new one: the old link then stops working for signing in.', ''],
-    [PEOPLE_HELP, ''],
-    ['You can read and correct readings in each person’s tab. Everyone who can open this Google Sheet can see them.', '']
-  ]);
+    ['', '']
+  ].concat(HELP));
   setup.getRange(5, 2).setFormula('=IF(B4="","",B4&"?code="&B3)');
   setup.getRange(1, 1).setFontSize(16).setFontWeight('bold');
   setup.getRange(3, 1, 3, 1).setFontWeight('bold');
@@ -172,26 +177,28 @@ function ensureSetup_() {
   return book;
 }
 
-/** Headings and tick boxes of the People tab. The people in it stay as they are. */
+/** Headings of the People tab and the help in Setup. The people stay as they are. */
 function layPeople_(book) {
-  const people = book.getSheetByName('People'), setup = book.getSheetByName('Setup');
-  if (!people || people.getRange(1, 5).getValue() !== 'id') return;
-  people.getRange(1, 1, 1, 6).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'Reset PIN · पिन रीसेट करा', 'id',
-    'Check number, not a PIN · तपासणी क्रमांक, हा पिन नाही']]).setFontWeight('bold').setBackground(FILL.head).setWrap(true);
-  const rows = people.getMaxRows() - 1, count = people.getLastRow() - 1;
-  [1, 2, 5, 6].forEach(function (c) { people.getRange(2, c, rows, 1).setNumberFormat('@'); });
-  people.getRange(2, 4, rows, 1).setNumberFormat('General');
-  if (count > 0) { // an earlier version had room for a PIN here
-    people.getRange(2, 4, count, 1).clearContent();
-    people.getRange(2, 4, count, 1).insertCheckboxes();
+  try {
+    const people = book.getSheetByName('People'), setup = book.getSheetByName('Setup');
+    if (!people || people.getRange(1, 5).getValue() !== 'id') return;
+    people.getRange(1, 1, 1, 5).setValues([['Name · नाव', 'Tab · टॅब', 'Joined · सुरुवात', 'PIN reset: check number · पिन रीसेट: तपासणी क्रमांक', 'id']])
+      .setFontWeight('bold').setBackground(FILL.head).setWrap(true);
+    const rows = people.getMaxRows() - 1;
+    if (rows > 0) {
+      people.getRange(2, 4, rows, 1).clearDataValidations().clearContent(); // earlier versions had other things here
+      [1, 2, 4, 5].forEach(function (c) { people.getRange(2, c, rows, 1).setNumberFormat('@'); });
+    }
+    if (people.getMaxColumns() > 5 && /^Check number/.test(people.getRange(1, 6).getValue())) people.getRange(1, 6, rows + 1, 1).clearContent();
+    people.setFrozenRows(1);
+    people.setColumnWidth(1, 200);
+    people.setColumnWidth(4, 240);
+    people.hideColumns(5);
+    if (setup) setup.getRange(7, 1, HELP.length, 2).setValues(HELP).setWrap(true).setVerticalAlignment('top');
+    props_().setProperty('layout', PEOPLE_LAYOUT);
+  } catch (e) {
+    console.error(e && e.stack || e); // looks alone never keep anyone from signing in
   }
-  people.setFrozenRows(1);
-  people.setColumnWidth(1, 200);
-  people.setColumnWidth(4, 160);
-  people.setColumnWidth(6, 240);
-  people.hideColumns(5);
-  if (setup) setup.getRange(8, 1).setValue(PEOPLE_HELP);
-  props_().setProperty('layout', PEOPLE_LAYOUT);
 }
 
 function rememberLink_(book) {
@@ -251,9 +258,11 @@ function cleanName_(name) {
 /** Two names that look the same are the same person. */
 function userId_(name) { return hmac_('name:' + cleanName_(name).replace(/[\u200c\u200d]/g, '').toLowerCase()).slice(0, 24); }
 function pinHash_(user, pin) { return hmac_('pin:' + user.salt + ':' + pin); }
-/** Marathi digits count as digits, and spaces do not count. Gives '' if it is no PIN. */
+/** Marathi digits count as digits, and spaces do not count. */
+function digits_(text) { return String(text).replace(/\s/g, '').replace(/[०-९]/g, function (d) { return d.charCodeAt(0) - 0x966; }); }
+/** Gives '' if it is no PIN. */
 function pin_(text) {
-  const p = String(text).replace(/\s/g, '').replace(/[०-९]/g, function (d) { return d.charCodeAt(0) - 0x966; });
+  const p = digits_(text);
   return /^[0-9]{4,6}$/.test(p) ? p : '';
 }
 /** Repeats (1111, 1212), runs (1234, 4321) and years are the first that anyone tries. */
@@ -275,11 +284,11 @@ function saveUser_(user) { props_().setProperty('user:' + user.id, JSON.stringif
  */
 function peopleRow_(book, id) {
   const sheet = book.getSheetByName('People');
-  const rows = sheet ? sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), 5).getValues() : [[]];
+  const rows = sheet && sheet.getMaxColumns() >= 5 ? sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), 5).getValues() : [[]];
   const people = rows.slice(1).filter(function (row) { return row[0] !== ''; });
   if (rows[0][4] !== 'id' || (people.length && !people.some(function (row) { return row[4] !== ''; }))) fail_('sheet_changed');
   for (let i = 1; i < rows.length; i++) {
-    if (rows[i][4] === id) return { box: sheet.getRange(i + 1, 4), number: sheet.getRange(i + 1, 6), ticked: rows[i][3] === true };
+    if (rows[i][4] === id) return { cell: sheet.getRange(i + 1, 4), typed: String(rows[i][3]).trim() };
   }
   return null;
 }
@@ -303,9 +312,8 @@ function signup_(r) {
   const sheet = createTab_(book, user);
   user.sheetId = sheet.getSheetId();
   const people = book.getSheetByName('People');
-  const line = people.getLastRow() + 1;
-  people.getRange(line, 1, 1, 5).setValues([[sheetText_(name), sheetText_(sheet.getName()), new Date(), false, id]]);
-  people.getRange(line, 4).insertCheckboxes();
+  if (people.getLastRow() >= people.getMaxRows()) people.insertRowsAfter(people.getMaxRows(), 20);
+  people.getRange(people.getLastRow() + 1, 1, 1, 5).setValues([[sheetText_(name), sheetText_(sheet.getName()), new Date(), '', id]]);
   const token = openSession_(user);
   saveUser_(user);
   return view_(user, [], token);
@@ -319,7 +327,7 @@ function login_(r) {
   const row = user && peopleRow_(book, id);
   if (!row) fail_('bad_login');
 
-  applyReset_(user, row);
+  applyReset_(book, user, row);
   const wait = user.lockedUntil - Date.now();
   if (wait > 0) fail_('locked', Math.ceil(wait / 60000));
   if (pinHash_(user, pin_(r.pin)) !== user.pin) {
@@ -332,53 +340,83 @@ function login_(r) {
 }
 
 /**
- * Someone who forgot their PIN chooses a new one first. It waits until the owner
- * ticks Reset PIN, and the owner ticks only if the person reads out the check
- * number that stands beside their name. So nobody else can slip in a PIN of
- * their own. The number is no PIN, and is of no use to anyone.
+ * Someone who forgot their PIN chooses a new one first and gets a check number,
+ * which they read to the owner. The owner types it next to their name in the
+ * People tab, and only the request with that very number is let through. So
+ * nobody else can slip in a PIN of their own. The number is no PIN, and works
+ * once at most.
  */
 function askReset_(r) {
   const book = ensureSetup_();
   checkCode_(book, r.code);
   const id = userId_(r.name), user = loadUser_(id), row = user && peopleRow_(book, id);
   if (!row) fail_('no_such_name');
-  applyReset_(user, row); // a tick from before is not a yes to this one
-  const pin = checkPin_(r.pin), old = user.pending;
-  if (old && old.ticket !== hmac_('ticket:' + r.ticket)) {
-    const wait = old.at + RESET_HOLD_MS - Date.now();
-    if (wait > 0) fail_('reset_waiting', Math.ceil(wait / 60000));
+  if (applyReset_(book, user, row)) {
+    if (user.resetDone !== hmac_('ticket:' + r.ticket)) fail_('reset_done_first');
+    user.pin = pinHash_(user, checkPin_(r.pin)); // the very page that was let through chose another PIN
+    saveUser_(user);
+    fail_('reset_done');
   }
-  const ticket = Utilities.getUuid();
-  const number = String(100 + parseInt(hmac_('number:' + ticket).slice(0, 8), 16) % 900);
-  user.pending = { pin: pinHash_(user, pin), ticket: hmac_('ticket:' + ticket), at: Date.now() };
+  const pin = pinHash_(user, checkPin_(r.pin)), asks = user.asks || [];
+  const mine = asks.filter(function (x) { return x.ticket === hmac_('ticket:' + r.ticket); })[0];
+  if (mine) { // the same page chose another PIN: the number stays
+    mine.pin = pin;
+    saveUser_(user);
+    return { number: mine.number, ticket: r.ticket };
+  }
+  if (asks.length >= RESETS_WAITING) fail_('reset_waiting');
+  let ticket, number;
+  do {
+    ticket = Utilities.getUuid();
+    number = String(100 + parseInt(hmac_('number:' + ticket).slice(0, 8), 16) % 900);
+  } while (asks.some(function (x) { return x.number === number; }));
+  user.asks = asks.concat({ ticket: hmac_('ticket:' + ticket), number: number, pin: pin, at: Date.now(), code: codeMark_(book) });
   saveUser_(user);
-  row.number.setValue(number);
   return { number: number, ticket: ticket };
 }
 
-/** The person presses Continue. Until the owner has ticked, this says so and counts nothing. */
+/** The person presses Continue. Nothing here counts as a wrong PIN. */
 function finishReset_(r) {
   const book = ensureSetup_();
   checkCode_(book, r.code);
   const id = userId_(r.name), user = loadUser_(id), row = user && peopleRow_(book, id);
   if (!row) fail_('no_such_name');
-  applyReset_(user, row);
-  if (user.pending && user.pending.ticket === hmac_('ticket:' + r.ticket)) fail_('not_ticked');
-  return login_(r);
+  applyReset_(book, user, row);
+  const ticket = hmac_('ticket:' + r.ticket);
+  if ((user.asks || []).some(function (x) { return x.ticket === ticket; })) fail_('not_yet');
+  if (user.resetDone !== ticket || pinHash_(user, pin_(r.pin)) !== user.pin) fail_('reset_lapsed');
+  const token = openSession_(user);
+  saveUser_(user);
+  return view_(user, readLog_(book, user, true), token);
 }
 
-/** Does what a tick asks for, once. A tick with no new PIN waiting, or an old one, does nothing. */
-function applyReset_(user, row) {
-  const p = user.pending, fresh = p && p.at > Date.now() - RESET_LASTS_MS;
-  if (!row.ticked && (!p || fresh)) return;
-  if (row.ticked && fresh) {
-    user.pin = p.pin;
+/**
+ * Lets through the request whose number the owner typed. Anything else that is
+ * typed, such as 0, drops all requests for the name. The cell is emptied either
+ * way, so a number never waits for a later request.
+ * Requests lapse after a day, or when the family gets a new code.
+ */
+function applyReset_(book, user, row) {
+  const asks = user.asks || [];
+  if (!asks.length && !row.typed) return false;
+  const code = asks.length ? codeMark_(book) : '';
+  const live = asks.filter(function (x) { return x.at > Date.now() - RESET_LASTS_MS && x.code === code; });
+  const chosen = live.filter(function (x) { return x.number === digits_(row.typed); })[0];
+  if (chosen) {
+    user.pin = chosen.pin;
     user.sessions = []; user.fails = 0; user.lockedUntil = 0; user.wrong = 0; user.sentTo = [];
+    user.resetDone = chosen.ticket;
   }
-  user.pending = null;
-  saveUser_(user);
-  row.number.setValue('');
-  if (row.ticked) row.box.setValue(false);
+  user.asks = row.typed ? [] : live;
+  if (user.asks.length !== asks.length) saveUser_(user);
+  if (row.typed) row.cell.setValue('');
+  return !!chosen;
+}
+
+function codeMark_(book) {
+  const setup = book.getSheetByName('Setup');
+  if (!setup) fail_('sheet_changed');
+  return hmac_('code:' + familyCode_(setup));
 }
 
 /**
@@ -420,7 +458,7 @@ function auth_(r) {
   if (!user) fail_('signed_out');
   const row = peopleRow_(book, user.id);
   if (!row) fail_('signed_out');
-  applyReset_(user, row); // which ends every session
+  applyReset_(book, user, row); // which ends every session
   const h = hmac_('session:' + parts[1]);
   if (!user.sessions.some(function (s) { return s.h === h && s.until > Date.now(); })) fail_('signed_out');
   return { book: book, user: user, session: h };

@@ -267,21 +267,20 @@ test('an easy PIN is refused, and wrong PINs are told to the person', { skip }, 
   await p.page.reload(); await p.page.waitForSelector('#number'); await p.page.waitForTimeout(1100); assert.equal(await p.page.locator('.toast').count(), 0);
 });
 
-test('someone who forgot the PIN chooses a new one and reads out a number, and the owner ticks it', { skip }, async (t) => {
+test('someone who forgot the PIN chooses a new one and reads out a number, and the owner types it', { skip }, async (t) => {
   const p = await phone(t, { name: 'Asha' }); p.seed(day, '08:00', 'fasting', 123); await p.open();
   const forgot = async (pin) => { await p.page.click('#forgot'); await p.page.fill('#pin', pin); await p.page.click('form .primary'); };
   await p.page.click('#nav-settings'); await p.page.click('#signOut'); await forgot('6183'); await p.page.waitForSelector('#checkNumber');
   await p.page.click('text=Cancel'); await forgot('7391'); await p.page.waitForSelector('#checkNumber'); // changed their mind, on the same phone
-  assert.equal(await p.page.textContent('#checkNumber'), p.world.checkNumber());
-  await p.page.click('form .primary'); await p.has('Not ticked yet.');
-  p.world.tick(); await p.page.click('form .primary'); await p.has('123');
+  const number = await p.page.textContent('#checkNumber'); await p.page.click('form .primary'); await p.has('Not yet.');
+  p.world.typeNumber(number); await p.page.click('form .primary'); await p.has('123');
   await p.page.reload(); await p.page.waitForSelector('#number'); // signed in like anyone else
 });
 
 test('a new PIN works after the app was closed in between', { skip }, async (t) => {
   const p = await phone(t, { name: 'Asha' }); await p.open(); await p.page.click('#nav-settings'); await p.page.click('#signOut');
   await p.page.click('#forgot'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#checkNumber');
-  p.world.tick(); await p.page.goto(p.home); await p.page.waitForSelector('#pin'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
+  p.world.typeNumber(await p.page.textContent('#checkNumber')); await p.page.goto(p.home); await p.page.waitForSelector('#pin'); await p.page.fill('#pin', '7391'); await p.page.click('form .primary'); await p.page.waitForSelector('#number');
 });
 
 test('what people type is shown as text, never run', { skip }, async (t) => {

@@ -46,7 +46,7 @@ function makeWorld({ memory } = {}) {
 
   class Range {
     constructor(sheet, r, c, nr = 1, nc = 1) {
-      if (r < 1 || c < 1 || nr < 1 || nc < 1 || r + nr - 1 > sheet.maxRows) throw new Error('range outside the sheet: ' + [r, c, nr, nc]);
+      if (r < 1 || c < 1 || nr < 1 || nc < 1 || r + nr - 1 > sheet.maxRows || c + nc - 1 > sheet.maxColumns) throw new Error('range outside the sheet: ' + [r, c, nr, nc]);
       Object.assign(this, { sheet, r, c, nr, nc });
     }
     each(f) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) f(this.r + i, this.c + j, i, j); return this; }
@@ -60,7 +60,7 @@ function makeWorld({ memory } = {}) {
     getValues() { return this.grid((r, c) => this.sheet.at(r, c).value); }
     getDisplayValues() { return this.grid((r, c) => this.sheet.at(r, c).shown); }
     getValue() { return this.getValues()[0][0]; }
-    insertCheckboxes() { return this.each((r, c) => { this.sheet.boxes[r + ',' + c] = true; if (this.sheet.at(r, c).value === '') this.sheet.put(r, c, false); }); }
+    clearDataValidations() { return this; }
     clearContent() { return this.each((r, c) => { delete this.sheet.cells[r + ',' + c]; }); }
     getSheet() { return this.sheet; }
     getRow() { return this.r; }
@@ -88,7 +88,7 @@ function makeWorld({ memory } = {}) {
   }
 
   class Sheet {
-    constructor(name) { Object.assign(this, { name, id: nextId++, cells: {}, formats: {}, boxes: {}, maxRows: 1000, rules: [] }); }
+    constructor(name) { Object.assign(this, { name, id: nextId++, cells: {}, formats: {}, maxRows: 1000, maxColumns: 26, rules: [] }); }
     at(r, c) { return this.cells[r + ',' + c] || { value: '', shown: '' }; }
     put(r, c, v) {
       const k = r + ',' + c, f = this.formats[k] || 'General';
@@ -106,11 +106,12 @@ function makeWorld({ memory } = {}) {
     setName(n) { this.name = n; return this; }
     getSheetId() { return this.id; }
     getMaxRows() { return this.maxRows; }
+    getMaxColumns() { return this.maxColumns; }
     getLastRow() { return Object.keys(this.cells).reduce((m, k) => Math.max(m, Number(k.split(',')[0])), 0); }
     getRange(...a) { return new Range(this, ...a); }
     insertRowsAfter(after, n) { this.maxRows += n; return this; }
     deleteRow(row) {
-      for (const store of [this.cells, this.formats, this.boxes]) {
+      for (const store of [this.cells, this.formats]) {
         const next = {};
         for (const k in store) { const [r, c] = k.split(',').map(Number); if (r !== row) next[(r > row ? r - 1 : r) + ',' + c] = store[k]; }
         for (const k in store) delete store[k];
@@ -198,13 +199,9 @@ function makeWorld({ memory } = {}) {
   world.doGet = () => execute('doGet()');
   world.api = (request) => { context.__r = JSON.stringify(request); return JSON.parse(JSON.stringify(execute('api(JSON.parse(__r))'))); };
   world.code = () => main.getSheetByName('Setup').getRange(3, 2).getDisplayValue();
-  /** The owner ticks Reset PIN. */
-  world.tick = (row = 2) => {
-    if (!main.getSheetByName('People').boxes[row + ',4']) throw new Error('no tick box there');
-    world.edit('People', row, 4, true);
-  };
+  /** The owner types a check number next to a name. */
+  world.typeNumber = (number, row = 2) => world.edit('People', row, 4, number);
   world.forget = (key) => { delete allProps()[key]; };
-  world.checkNumber = (row = 2) => main.getSheetByName('People').getRange(row, 6).getValue();
   /** A person types in the Google Sheet. */
   world.edit = (sheet, row, column, value) => {
     context.__e = { range: main.getSheetByName(sheet).getRange(row, column).setValue(value) };

@@ -27,7 +27,7 @@ On each phone, open that family link, press **Create my log**, and add the page 
 
 | To do this | Do this in the Google Sheet |
 | --- | --- |
-| Help someone who forgot their PIN or is locked out | They press *Forgot your PIN?* in the app, choose a new PIN, and read you the 3-digit check number that they see. Tick **Reset PIN** in the **People** tab **only if the same number stands beside their name**. If it is another number, someone else is trying to get in: do not tick, and get a new family code. You never see the PIN. |
+| Help someone who forgot their PIN or is locked out | They press *Forgot your PIN?* in the app, choose a new PIN, and read you the 3-digit check number that they see. Type that number next to their name in the **People** tab, but **only if you hear it from the person themselves**, not from someone who says they are helping. The cell empties once the app has read it. If they still cannot get in, have them ask again and read you the new number. If the app says that too many new PINs were asked for, type 0 there, which drops them all. The number is not their PIN, and you never see the PIN. |
 | Remove a person | Delete their row in **People**, then get a new family code (next line). Delete their tab too if the readings should go. |
 | Get a new family code | Delete the code in **Setup**. A new one appears, and the old link stops working. Phones that are signed in go on working. Send the new link to the family, since signing in needs it. Everyone opens it once and adds it to the Home Screen again. |
 | A phone is lost | The person signs in on another phone and changes their PIN in Settings, or resets it as above if they forgot it. Either way, the lost phone is signed out. |

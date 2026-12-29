@@ -117,7 +117,7 @@ test('five wrong PINs lock the name, and Reset PIN unlocks it', () => {
   assert.equal(login('4826').error, 'locked'); w.shiftClock(16 * 60000); assert.equal(login('4826').ok, true);
   for (let i = 0; i < 9; i++) login('0000');
   assert.equal(login('4826').error, 'locked');
-  assert.equal(w.api({ action: 'askReset', name: 'Asha', pin: '0456', code: w.code() }).ok, true); w.tick(); assert.equal(login('0456').ok, true);
+  w.typeNumber(w.api({ action: 'askReset', name: 'Asha', pin: '0456', code: w.code() }).data.number); assert.equal(login('0456').ok, true);
 });
 
 test('signing out, changing the PIN and being removed all end access', () => {
@@ -181,34 +181,49 @@ test('a long log still fits in an email, newest readings first to be kept', () =
   assert.match(w.mails[0].attachments[1].data.toString('utf8'), /,100,/, 'the files hold every reading');
 });
 
-test('forgotten PIN: the person chooses a new one, the owner ticks it, and it works once', () => {
-  const { w, act } = start(), call = (action, pin, x) => w.api({ action, name: 'Asha', pin, code: w.code(), ...x });
+test('forgotten PIN: the person chooses a new one, the owner types the check number, and it works once', () => {
+  const { w, act } = start(), call = (action, pin, x) => w.api({ action, name: 'Asha', pin, code: w.code(), ...x }), cell = () => w.main.getSheetByName('People').getRange(2, 4).getValue();
   act('save', { entry: entry({}) });
   assert.equal(call('askReset', '1234').error, 'weak_pin'); assert.equal(call('askReset', '7391', { name: 'Nobody' }).error, 'no_such_name');
-  const asked = call('askReset', '७३९१').data; assert.match(asked.number, /^[1-9]\d\d$/); assert.equal(w.checkNumber(), asked.number);
-  assert.equal(call('finishReset', '7391', asked).error, 'not_ticked'); assert.equal(call('login', '7391').error, 'bad_login', 'the new PIN does not work yet');
-  assert.equal(call('login', '4826').ok, true, 'the old one still does'); assert.equal(act('session').ok, true);
-  w.tick(); assert.equal(act('session').error, 'signed_out', 'a lost phone is out at once');
+  const asked = call('askReset', '७३९१').data; assert.match(asked.number, /^[1-9]\d\d$/); assert.equal(cell(), '', 'the Sheet does not give the number away');
+  for (let i = 0; i < 9; i++) assert.equal(call('finishReset', '7391', asked).error, 'not_yet');
+  assert.equal(call('login', '7391').error, 'bad_login', 'the new PIN does not work yet'); assert.equal(call('login', '4826').ok, true, 'and the old one still does');
+  w.typeNumber(asked.number.replace(/./g, (d) => '०१२३४५६७८९'[d])); assert.equal(act('session').error, 'signed_out', 'a lost phone is out at once'); assert.equal(cell(), '');
   const r = call('finishReset', '7391', asked); assert.equal(r.ok, true); assert.equal(r.data.entries.length, 1);
-  assert.equal(w.checkNumber(), ''); assert.equal(w.main.getSheetByName('People').getRange(2, 4).getValue(), false);
   assert.equal(call('login', '4826').error, 'bad_login'); assert.equal(call('login', '7391').ok, true);
+  w.typeNumber(asked.number); assert.equal(call('login', '7391').ok, true); assert.equal(cell(), '');
 });
 
-test('a Sheet from an earlier version gets the tick boxes, and loses any PIN typed there', () => {
-  const { w, act } = start(), people = w.main.getSheetByName('People');
-  people.getRange(1, 4, 1, 1).setValue('New PIN'); people.getRange(2, 4).setNumberFormat('@').setValue('5683'); people.boxes = {}; people.getRange(1, 6).setValue(''); delete people.formats['2,6'];
-  w.forget('layout'); assert.equal(act('session').ok, true);
-  assert.match(people.getRange(1, 4).getValue(), /^Reset PIN/); assert.match(people.getRange(1, 6).getValue(), /^Check number/); assert.equal(people.getRange(2, 4).getValue(), false); assert.ok(people.boxes['2,4']);
-  assert.equal(w.api({ action: 'askReset', name: 'Asha', pin: '7391', code: w.code() }).ok, true); w.tick(); assert.equal(w.api({ action: 'login', name: 'Asha', pin: '7391', code: w.code() }).ok, true);
+test('asking again after the number was typed says that the PIN is ready', () => {
+  const { w } = start(), call = (action, pin, x) => w.api({ action, name: 'Asha', pin, code: w.code(), ...x });
+  w.typeNumber(call('askReset', '7391').data.number); assert.equal(call('askReset', '6183').error, 'reset_done_first'); assert.equal(call('login', '7391').ok, true);
+  const again = call('askReset', '5683').data; w.typeNumber(again.number); // now from the same page, with another PIN
+  assert.equal(call('askReset', '6183', again).error, 'reset_done'); assert.equal(call('login', '6183').ok, true); assert.equal(call('login', '5683').error, 'bad_login');
+});
+
+test('a Sheet from an earlier version is updated, and loses any PIN typed there', () => {
+  for (const [head, value, trim] of [['New PIN', '5683'], ['Reset PIN', false], ['New PIN', '5683', true]]) {
+    const { w, act } = start(), people = w.main.getSheetByName('People'), setup = w.main.getSheetByName('Setup');
+    w.api({ action: 'signup', name: 'Meena', pin: '4826', code: w.code() }); people.getRange(3, 4).setValue(value);
+    people.getRange(1, 4).setValue(head); people.getRange(2, 4).setValue(value); if (!trim) people.getRange(1, 6).setValue('Check number'); setup.getRange(8, 1, 1, 2).setValues([['old', '']]);
+    if (trim) { people.maxRows = 3; people.maxColumns = 5; }
+    w.forget('layout'); assert.equal(act('session').ok, true, w.lastError);
+    assert.match(people.getRange(1, 4).getValue(), /^PIN reset: check number/); assert.equal(people.getRange(2, 4).getValue(), ''); assert.equal(people.getRange(3, 4).getValue(), '', 'also for someone who has not opened the app since'); assert.match(setup.getRange(8, 2).getValue(), /तपासणी क्रमांक/);
+    if (!trim) assert.equal(people.getRange(1, 6).getValue(), '');
+    const ask = () => w.api({ action: 'askReset', name: 'Asha', pin: '7391', code: w.code() }).data;
+    w.typeNumber(ask().number); assert.equal(w.api({ action: 'login', name: 'Asha', pin: '7391', code: w.code() }).ok, true);
+    assert.equal(w.api({ action: 'signup', name: 'Ravi', pin: '4826', code: w.code() }).ok, true, w.lastError);
+  }
 });
 
 test('no PIN is ever written to the Google Sheet', () => {
-  const { w, act } = start('en', 'Asha'); const pins = ['4826', '5683', '739152', '614207'];
+  const { w, act } = start('en', 'Asha'); const pins = ['4826', '5683', '739152', '907316', '614207'];
   act('changePin', { oldPin: '4826', newPin: '5683' });
-  w.api({ action: 'askReset', name: 'Asha', pin: '739152', code: w.code() }); w.api({ action: 'signup', name: 'Ravi', pin: '614207', code: w.code() });
+  w.typeNumber(w.api({ action: 'askReset', name: 'Asha', pin: '739152', code: w.code() }).data.number); assert.equal(act('session').error, 'signed_out');
+  w.api({ action: 'askReset', name: 'Asha', pin: '907316', code: w.code() }); w.api({ action: 'signup', name: 'Ravi', pin: '614207', code: w.code() });
   const cells = w.main.sheets.filter((s) => s.name !== 'Setup').flatMap((s) => Object.entries(s.cells).filter(([k]) => !(s.name === 'People' && k.endsWith(',5'))).map(([, c]) => c.shown + '|' + (c.formula || '')));
   for (const pin of pins) { assert.ok(!cells.some((c) => c.includes(pin)), pin); assert.ok(!Object.values(w.props()).some((v) => new RegExp('"' + pin + '"').test(v))); }
-  assert.deepEqual(w.main.getSheetByName('People').getRange(1, 1, 1, 6).getValues()[0].map((x) => /new pin/i.test(x)), Array(6).fill(false));
+  assert.deepEqual(w.main.getSheetByName('People').getRange(1, 1, 1, 5).getValues()[0].map((x) => /new pin/i.test(x)), Array(5).fill(false));
 });
 
 test('strangers cannot use the app to flood the owner’s account', () => {
